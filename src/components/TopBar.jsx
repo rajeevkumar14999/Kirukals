@@ -114,8 +114,7 @@ export default function TopBar({
             </span>
           )
         ) : (
-          // Status only — upgrading and renewing live in the profile, under
-          // Membership, next to everything else about the account. The chip
+          // Status only. The chip
           // appears only when it has something true to report.
           (subscription?.status === 'active' ||
             subscription?.status === 'pending' ||
@@ -132,8 +131,8 @@ export default function TopBar({
               ].filter(Boolean).join(' ')}
               title={
                 subscription?.status === 'active'
-                  ? `Pro — ${subscription.daysLeft} days left. Manage it in your profile.`
-                  : 'Membership lives in your profile'
+                  ? `Pro — ${subscription.daysLeft} days left`
+                  : 'Membership'
               }
             >
               {subscription?.status === 'active'
@@ -192,13 +191,6 @@ export default function TopBar({
                   Profile &amp; community
                 </button>
               </li>
-              {!session?.guest && (
-                <li>
-                  <button onClick={() => { setAccount(false); onOpenProfile('plan'); }}>
-                    Membership &amp; payment
-                  </button>
-                </li>
-              )}
               {!session?.guest && (
                 <li>
                   <button onClick={() => { setAccount(false); onChangePassword(); }}>

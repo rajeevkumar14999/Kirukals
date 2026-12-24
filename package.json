@@ -14,11 +14,11 @@
     "preview": "vite preview",
     "app": "vite preview --port 4173 --open",
     "desktop": "electron .",
-    "desktop:build": "node scripts/google-config.cjs && vite build --base ./ && electron-builder --win -c.directories.output=%TEMP%/kirukals-release",
+    "desktop:build": "vite build --base ./ && electron-builder --win -c.directories.output=%TEMP%/kirukals-release",
     "desktop:dir": "vite build --base ./ && electron-builder --win --dir -c.directories.output=%TEMP%/kirukals-release",
     "protect": "node scripts/protect.cjs",
-    "desktop:build:protected": "node scripts/google-config.cjs && vite build --base ./ && node scripts/protect.cjs && electron-builder --win -c.directories.output=%TEMP%/kirukals-release",
-    "test": "node test/offline.test.mjs && node test/net.test.mjs",
+    "desktop:build:protected": "vite build --base ./ && node scripts/protect.cjs && electron-builder --win -c.directories.output=%TEMP%/kirukals-release",
+    "test": "node --import ./test/extensions.mjs test/accounts.test.mjs && node --import ./test/extensions.mjs test/backup.test.mjs",
     "test:perf": "electron test/perf.cjs",
     "test:smoke": "electron test/smoke.cjs",
     "test:build": "vite build --base ./",
@@ -32,7 +32,6 @@
     "test:revisions": "node --import ./test/extensions.mjs test/revisions.test.mjs"
   },
   "dependencies": {
-    "@supabase/supabase-js": "^2.111.0",
     "electron-updater": "^6.8.9"
   },
   "devDependencies": {
@@ -55,7 +54,7 @@
   "build": {
     "appId": "com.kirukals.app",
     "productName": "Kirukals",
-    "copyright": "Copyright Â© Kirukals",
+    "copyright": "Copyright © Kirukals",
     "directories": {
       "output": "release",
       "buildResources": "build"
@@ -63,6 +62,7 @@
     "files": [
       "dist/**/*",
       "electron/**/*",
+      "!electron/google-config.cjs",
       "!dist/downloads/**"
     ],
     "win": {
@@ -93,14 +93,6 @@
       "deleteAppDataOnUninstall": false,
       "allowElevation": true
     },
-    "protocols": [
-      {
-        "name": "Kirukals",
-        "schemes": [
-          "kirukals"
-        ]
-      }
-    ],
     "mac": {
       "category": "public.app-category.productivity",
       "target": [
@@ -125,14 +117,6 @@
       "entitlements": "build/entitlements.mac.plist",
       "entitlementsInherit": "build/entitlements.mac.plist",
       "extendInfo": {
-        "CFBundleURLTypes": [
-          {
-            "CFBundleURLName": "Kirukals",
-            "CFBundleURLSchemes": [
-              "kirukals"
-            ]
-          }
-        ],
         "NSHumanReadableCopyright": "Kirukals"
       }
     },

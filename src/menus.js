@@ -1,6 +1,5 @@
 import { TYPES, TYPE_ORDER } from './screenplay/elements';
 import { isDesktopApp } from './downloads';
-import { FREE } from './billing/free';
 import { DOC_LANGUAGES, UI_LANGUAGES } from './settings';
 
 /**
@@ -236,7 +235,6 @@ export function buildMenus(ctx) {
         ...(session.guest
           ? []
           : [
-              ...(FREE ? [] : [{ label: 'Membership & payment', run: () => onOpenProfile('plan') }]),
               { label: 'Change password…', run: () => setDialog('password') },
             ]),
         ...(isDesktopApp()

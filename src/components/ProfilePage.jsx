@@ -2,7 +2,6 @@ import { useEffect, useMemo, useState } from 'react';
 import { ApplyDialog, PostComposer } from './CommunityDialogs';
 import ChatPanel from './ChatPanel';
 import Presence from './Presence';
-import { FREE } from '../billing/free';
 import { onlineUids, setSharePresence, sharesPresence } from '../auth/activity';
 import {
   applicationsFor,
@@ -16,12 +15,7 @@ import {
   openThread,
   threadsFor,
 } from '../community/store';
-import SubscribeDialog from './SubscribeDialog';
 import AppUpdate from './AppUpdate';
-import { subscriptionFor } from '../billing/subscription';
-import { usePlans } from '../hooks/usePlans';
-import { cachedLicence, refreshLicence, licenceWording } from '../billing/licence';
-import { formatLeft, trialLeft } from '../billing/trial';
 import { scriptCountFor } from '../screenplay/storage';
 import '../styles/community.css';
 
@@ -42,40 +36,11 @@ const TABS = [
   { id: 'applied', label: 'My replies' },
   { id: 'chat', label: 'Messages' },
   { id: 'alerts', label: 'Notifications' },
-  { id: 'plan', label: 'Membership' },
   { id: 'update', label: 'Updates' },
 ];
 
 export default function ProfilePage({ session, onExit, initialTab = 'board', initialThreadId = null, onNotificationsSeen }) {
   const [tab, setTab] = useState(initialTab);
-  /* The price comes from the website, so a change in the console reaches
-     everybody rather than waiting for the next build. */
-  const { plan: PLAN } = usePlans();
-
-  /*
-    The membership bought on the website.
-
-    Separate from `sub` below, which is this app's own UPI arrangement. They
-    are two different ways of having paid and either is enough, so both are
-    read and the one that is actually standing is the one shown.
-
-    Asked again on opening this screen: somebody who has just paid arrives here
-    to check it worked, and a cached answer from this morning is exactly the
-    wrong thing to show them.
-  */
-  const [licence, setLicence] = useState(() => cachedLicence(session.uid));
-
-  useEffect(() => {
-    let gone = false;
-    refreshLicence(session.uid).then((found) => { if (!gone) setLicence(found); });
-    return () => { gone = true; };
-  }, [session.uid]);
-
-  const until = licence.active && licence.expiresAt
-    ? new Date(licence.expiresAt).toLocaleDateString('en-IN', {
-        day: '2-digit', month: 'long', year: 'numeric',
-      })
-    : null;
   const [tick, setTick] = useState(0);
   const [composing, setComposing] = useState(false);
   const [applyingTo, setApplyingTo] = useState(null);
@@ -123,10 +88,6 @@ export default function ProfilePage({ session, onExit, initialTab = 'board', ini
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `tick` re-reads storage
   }, [session.uid, tick]);
 
-  const sub = useMemo(() => subscriptionFor(session.uid), [session.uid, tick]);
-  const [paying, setPaying] = useState(false);
-  const trialMs = session.guest ? 0 : trialLeft(session.uid);
-
   const openAlerts = () => {
     setTab('alerts');
     markAllRead(session.uid);
@@ -142,7 +103,6 @@ export default function ProfilePage({ session, onExit, initialTab = 'board', ini
           <h1>{session.name}</h1>
           <p>
             {session.email || 'Guest session'} ·{' '}
-            {sub.status === 'active' ? `Pro until ${fmtDate(sub.activeUntil)}` : 'Free account'} ·{' '}
             {scriptCountFor(session.uid)} scripts
           </p>
         </div>
@@ -174,7 +134,7 @@ export default function ProfilePage({ session, onExit, initialTab = 'board', ini
       </p>
 
       <nav className="cm-tabs">
-        {TABS.filter((t) => !(FREE && t.id === 'plan')).map((t) => (
+        {TABS.map((t) => (
           <button
             key={t.id}
             className={tab === t.id ? 'is-active' : ''}
@@ -444,97 +404,6 @@ export default function ProfilePage({ session, onExit, initialTab = 'board', ini
 
       {/* ----------------------------- updates ---------------------------- */}
       {tab === 'update' && <AppUpdate />}
-
-      {/* --------------------------- membership --------------------------- */}
-      {!FREE && tab === 'plan' && (
-        <section className="cm-list">
-          <article className="plan-card">
-            <header>
-              <div>
-                <h2>{PLAN.name}</h2>
-                <p className="plan-card__price">
-                  ₹{(PLAN.amountPaise / 100).toFixed(0)} <span>/ {PLAN.periodLabel}</span>
-                </p>
-              </div>
-              <span
-                className={[
-                  'plan-card__state',
-                  licence.active || sub.status === 'active' ? 'is-active' : '',
-                  sub.status === 'pending' ? 'is-pending' : '',
-                ].filter(Boolean).join(' ')}
-              >
-                {licence.active
-                  ? `Active · until ${until}`
-                  : sub.status === 'active'
-                  ? `Active · ${sub.daysLeft} days left`
-                  : sub.status === 'pending'
-                    ? 'Waiting for approval'
-                    : session.guest
-                      ? 'Guest session'
-                      : sub.status === 'expired'
-                        ? 'Expired'
-                        : trialMs > 0
-                          ? `Free trial · ${formatLeft(trialMs)} left`
-                          : 'Trial finished'}
-              </span>
-            </header>
-
-            {/* The sentence version, which also covers the two cases a badge
-                cannot: a licence about to run out, and one that could not be
-                checked because there is no connection. */}
-            {(licence.active || licence.expiresAt || licence.offline) && (
-              <p className="plan-card__note">{licenceWording(licence)}</p>
-            )}
-
-            <ul className="plan-card__features">
-              {PLAN.features.map((f) => <li key={f}>{f}</li>)}
-            </ul>
-
-            <footer>
-              {session.guest ? (
-                <p className="hint">
-                  A guest session cannot hold a subscription — its work is erased when the ten
-                  minutes are up. Create an account first, then come back here.
-                </p>
-              ) : sub.status === 'active' ? (
-                <>
-                  <p className="hint">
-                    Paid up to {fmtDate(sub.activeUntil)}. Renewing early adds another month on
-                    top of what is left, so nothing is lost by paying ahead.
-                  </p>
-                  <button className="btn" onClick={() => setPaying(true)}>Renew a month</button>
-                </>
-              ) : sub.status === 'pending' ? (
-                <p className="hint">
-                  Your payment is with the admin. The writing pad unlocks the moment it is
-                  approved — you do not need to pay again.
-                </p>
-              ) : (
-                <>
-                  <p className="hint">
-                    Pay by UPI, then the admin confirms it against the bank record. Until that
-                    confirmation the writing pad stays locked.
-                  </p>
-                  <button className="btn btn--primary" onClick={() => setPaying(true)}>
-                    {sub.status === 'expired' ? 'Renew' : 'Upgrade'} — ₹{(PLAN.amountPaise / 100).toFixed(0)} / {PLAN.periodLabel}
-                  </button>
-                </>
-              )}
-            </footer>
-          </article>
-        </section>
-      )}
-
-      {paying && (
-        <SubscribeDialog
-          session={session}
-          onChanged={() => setTick((t) => t + 1)}
-          onClose={() => {
-            setPaying(false);
-            setTick((t) => t + 1);
-          }}
-        />
-      )}
 
       {composing && (
         <PostComposer

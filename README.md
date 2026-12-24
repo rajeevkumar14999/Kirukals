@@ -33,9 +33,9 @@ network request to the same origin failed. The build precaches every asset
 (~395 KiB) and any in-app address falls back to the shell, so reloading offline
 never lands on a browser error page.
 
-**What works offline:** everything except Google sign-in, which needs to reach
-Google. Email accounts, guest mode, writing, pagination, the community board,
-import and export, and PDF printing are all local already.
+**What works offline:** accounts, guest mode, writing, pagination, the community
+board, import and export, and PDF printing. Only opening a map, checking for
+updates, and any dictation or translation service you configure use the network.
 
 **Where the writing lives:** in the browser profile's storage for that origin,
 which the installed app shares. It is not a file on disk you can copy, so treat
@@ -64,48 +64,6 @@ better fit here given how small the app is. Ask and I will add it.
 
 ## Accounts
 
-### Sign in with Google
-
-The sign-in page offers **Continue with Google** above the email form, using
-Google's own button (their brand terms require it, and it is what people
-recognise).
-
-**Setup — you need your own OAuth client, it takes two minutes:**
-
-1. Open [Google Cloud → Credentials](https://console.cloud.google.com/apis/credentials)
-2. *Create credentials → OAuth client ID → Web application*
-3. Under **Authorised JavaScript origins** add the address you run the app on —
-   `http://localhost:5173` for development, your real domain in production
-4. Copy the client ID (it ends in `.apps.googleusercontent.com`) and either put
-   it in `.env` as `VITE_GOOGLE_CLIENT_ID=…` or paste it into
-   **Admin → Google sign-in**, which needs no rebuild
-
-The client ID is **public** — it identifies the app and authorises nothing, so
-it is safe in the front-end bundle. There is no client *secret* in this flow.
-Until it is set, the button simply is not shown and nothing else changes: email
-sign-up and guest mode work exactly as before, and Google's script is never
-even fetched.
-
-**Tokens are verified, not just decoded.** Most browser-only Google logins
-base64-decode the ID token and trust what is inside, which anyone can forge in a
-text editor. [`src/auth/google.js`](src/auth/google.js) verifies the RS256
-signature against Google's published JWKS using WebCrypto, then checks the
-issuer, the audience (must be *this* client ID), the expiry, and that the email
-is verified. Tests cover a valid token plus every forgery shape: wrong signing
-key, edited payload, `alg: none`, `HS256` algorithm confusion, another app's
-audience, another issuer, expired, unverified email, and an unknown key id.
-
-A Google account is matched to an existing one by Google's stable subject id
-first and the email address second, so signing in with Google after having
-signed up with a password lands on the same account rather than creating a
-duplicate. Accounts created through Google have no password stored; trying to
-sign in with a password against one says so instead of failing vaguely.
-
-**What this does not fix:** the session that follows still lives in
-`localStorage`, so the sign-in is real but the session is not tamper-proof.
-Google proves who someone is; only a server can stop them editing what happens
-next.
-
 The sign-in and sign-up pages are the entry point: a lit stage on the left that
 types out a sample scene, and the form set on a three-hole-punched script page
 on the right.
@@ -120,6 +78,10 @@ are deliberately vague for the same reason.
   in `sessionStorage` and ends with the tab.
 - **Continue as a guest** skips the form entirely. Guest drafts are deleted on
   sign out, which the page says up front.
+- An account that used to sign in online (Google, or the old server) and has no
+  password here can be claimed by creating an account with the same email. It
+  opens the same library. Anyone using this browser profile could do that, which
+  is no weaker than the storage itself, but worth knowing on a shared machine.
 - Each account gets its own script library (`kirukals.index.<uid>`), and any
   scripts written before accounts existed are merged into the first library that
   opens.

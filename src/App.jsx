@@ -45,27 +45,19 @@ import Sidebar from './components/Sidebar';
 import TopBar from './components/TopBar';
 import { currentSession, isAdmin, signOut } from './auth/session';
 import { endSession, startTracking } from './auth/activity';
-import SubscribeDialog from './components/SubscribeDialog';
 import {
   FREE_SCRIPT_LIMIT,
-  PRODUCTION_PLAN,
   hasProduction,
   subscriptionFor,
 } from './billing/subscription';
-import { cachedLicence, refreshLicence, worthChecking } from './billing/licence';
 import { ensureTrial, spendTrial, trialLeft } from './billing/trial';
 import { FREE } from './billing/free';
 import { unreadCount } from './community/store';
 import { getInstallPrompt, install, isInstalled, onInstallable } from './install';
-import { isConfigured as hasServer } from './backend/supabase';
-import { currentRemoteSession, signOutRemote } from './backend/account';
-import { startUsage } from './backend/usage';
 import { applyPendingUpdate, dismissUpdate, onUpdateReady, updatePending } from './update';
 
 // Read once by the sign-in page to explain why a guest was thrown out.
 export const GUEST_EXPIRED_FLAG = 'kirukals.guestExpired';
-// Set when the console has blocked this account; the sign-in page says why.
-export const BLOCKED_FLAG = 'kirukals.blocked';
 import { FindReplaceDialog, ShortcutsDialog, TitlePageDialog, WatermarkDialog } from './components/Dialogs';
 import { useSettled } from './hooks/useSettled';
 import { useScriptDoc } from './hooks/useScriptDoc';
@@ -113,52 +105,11 @@ export default function App() {
 
   useEffect(() => savePrefs(prefs), [prefs]);
 
-  // A session held by the server outranks whatever this browser remembers:
-  // signing in on one machine should be enough for the next one.
-  useEffect(() => {
-    if (!hasServer() || session || signingOut.current) return;
-    let cancelled = false;
-    // A server that cannot be reached simply does not answer here, and the
-    // session this device remembers is left standing.
-    currentRemoteSession().catch(() => null).then((remote) => {
-      if (signingOut.current) return;
-      if (!cancelled && remote) {
-        setScope(remote.uid);
-        setSession(remote);
-        ensureTrial(remote.uid);
-      }
-    });
-    return () => { cancelled = true; };
-  }, [session]);
-
-  /**
-   * Coming back onto the network.
-   *
-   * A session signed in against the copy on this device is not the real one,
-   * so when the connection returns the app asks the server whether it still
-   * recognises this browser. If it does, the session is swapped for the
-   * server's own and the sync runs; if it does not — the token has expired, or
-   * the app was reopened — nothing is disturbed and the work keeps saving
-   * where it is, until the next sign-in with a connection sends it up.
-   */
-  useEffect(() => {
-    if (!session?.offline || !hasServer()) return undefined;
-    const reconnect = async () => {
-      const remote = await currentRemoteSession().catch(() => null);
-      if (remote && remote.uid === session.uid) setSession(remote);
-    };
-    if (navigator.onLine) reconnect();
-    window.addEventListener('online', reconnect);
-    return () => window.removeEventListener('online', reconnect);
-  }, [session]);
-
   useEffect(() => {
     document.documentElement.dataset.theme = prefs.theme;
   }, [prefs.theme]);
 
   const [view, setView] = useState('editor');
-  // Set while signing out, so the session restore below does not race it.
-  const signingOut = useRef(false);
   const [profileTab, setProfileTab] = useState('board');
   const [profileThreadId, setProfileThreadId] = useState(null);
 
@@ -167,20 +118,11 @@ export default function App() {
   useEffect(() => {
     if (!session) return undefined;
     const stop = startTracking(session);
-    // Active writing time for the Kirukals console, and the block check.
-    const stopUsage = startUsage(session, {
-      onBlocked: (reason) => {
-        sessionStorage.setItem(BLOCKED_FLAG, reason || ' ');
-        leaveRef.current?.();
-      },
-    });
     return () => {
       stop();
-      stopUsage();
       endSession();
     };
   }, [session]);
-  const leaveRef = useRef(null);
 
   const enter = (next) => {
     setScope(next.uid);
@@ -191,19 +133,8 @@ export default function App() {
     ensureTrial(next.uid);
   };
 
-  const leave = async ({ guestExpired = false } = {}) => {
-    // The server session must go first. Clearing the local one while the
-    // remote is still alive lets the restore below sign the person straight
-    // back in — which is why signing out used to take two attempts.
-    signingOut.current = true;
+  const leave = ({ guestExpired = false } = {}) => {
     endSession();
-    if (hasServer()) {
-      try {
-        await signOutRemote();
-      } catch {
-        /* offline: the local session is cleared regardless */
-      }
-    }
     // A guest has nowhere to sign back in to, so their drafts go with them.
     // The trial clock deliberately survives sign-out — that is what makes the
     // ten minutes per account rather than per login.
@@ -212,18 +143,14 @@ export default function App() {
     signOut();
     setSession(null);
     setView('editor');
-    signingOut.current = false;
   };
-  leaveRef.current = leave;
 
   if (!session) {
     const guestExpired = sessionStorage.getItem(GUEST_EXPIRED_FLAG) === '1';
-    const blocked = sessionStorage.getItem(BLOCKED_FLAG);
     return (
       <AuthPage
-        onAuthed={(next) => { sessionStorage.removeItem(BLOCKED_FLAG); enter(next); }}
+        onAuthed={enter}
         guestExpired={guestExpired}
-        blockedReason={blocked}
         theme={prefs.theme}
         onToggleTheme={() => setPrefs((p) => ({ ...p, theme: p.theme === 'dark' ? 'light' : 'dark' }))}
       />
@@ -332,36 +259,12 @@ function ScriptApp({ session, onSignOut, onGuestExpired, onOpenAdmin, onOpenProf
     [writeDoc],
   );
 
-  // Derived from the payment ledger, so a verified payment shows up as soon as
-  // the dialog closes.
+  // Read from the payment ledger on this device.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  /**
-   * What the server says about this account.
-   *
-   * Asked on the way in and every few hours after, and remembered in
-   * between so a lost connection is not a lost month. The machine no
-   * longer decides whether it has been paid for.
-   */
-  const [licence, setLicence] = useState(() => cachedLicence(session.uid));
-
-  useEffect(() => {
-    if (FREE || session.guest) return undefined;
-    let stopped = false;
-    const ask = () => {
-      if (!worthChecking(session.uid)) return;
-      refreshLicence(session.uid).then((found) => { if (!stopped) setLicence(found); });
-    };
-    ask();
-    const timer = setInterval(ask, 60 * 60 * 1000);
-    return () => { stopped = true; clearInterval(timer); };
-  }, [session.uid, session.guest]);
-
   const subscription = useMemo(() => subscriptionFor(session.uid), [session.uid, billingTick]);
 
-  // Paid is what the server says. The old on-device ledger is still honoured
-  // so that nobody who was already approved is suddenly not.
   // While the app is free, everyone counts as paid: no clock, no lock, no limit.
-  const paid = FREE || licence.active || subscription.status === 'active';
+  const paid = FREE || subscription.status === 'active';
   const isPro = paid;
   // Preproduction is sold on its own; billingTick refreshes it after a payment.
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -691,13 +594,12 @@ function ScriptApp({ session, onSignOut, onGuestExpired, onOpenAdmin, onOpenProf
   };
 
   const newDoc = () => {
-    // The free tier keeps a few scripts; past that the upgrade is the next step.
+    // The free tier keeps a few scripts.
     if (!paid && index.length >= FREE_SCRIPT_LIMIT) {
       setNotice({
         kind: 'warn',
-        text: `A free account keeps ${FREE_SCRIPT_LIMIT} scripts. Upgrade to Kirukals Pro for unlimited scripts.`,
+        text: `A free account keeps ${FREE_SCRIPT_LIMIT} scripts. Back one up and delete it to make room.`,
       });
-      setDialog('subscribe');
       return;
     }
     const d = saveDoc(blankDoc(`Untitled ${index.length + 1}`));
@@ -1293,7 +1195,7 @@ function ScriptApp({ session, onSignOut, onGuestExpired, onOpenAdmin, onOpenProf
               stats={stats}
               sheet={docView.slice(3)}
               locked={!production}
-              onUnlock={() => setDialog('production')}
+              onUnlock={() => setNotice({ kind: 'warn', text: 'Preproduction cannot be bought from inside the app.' })}
               board={doc.preproduction || emptyBoard()}
               onChange={(board) => update((d) => ({ ...d, preproduction: board }), { coalesceKey: 'preprod' })}
               onJump={(id) => { setDocView('screenplay'); setJump({ id, pos: 0, at: Date.now() }); }}
@@ -1360,22 +1262,6 @@ function ScriptApp({ session, onSignOut, onGuestExpired, onOpenAdmin, onOpenProf
           onClose={() => setDialog(null)}
         />
       )}
-      {(dialog === 'subscribe' || (locked && !session.guest)) && (
-        <SubscribeDialog
-          session={session}
-          blocking={locked}
-          onSignOut={onSignOut}
-          onChanged={() => {
-            setBillingTick((t) => t + 1);
-            setTrialMs(trialLeft(session.uid));
-          }}
-          onClose={() => {
-            if (locked) return; // the wall is not dismissible
-            setDialog(null);
-            setBillingTick((t) => t + 1);
-          }}
-        />
-      )}
       {dialog === 'shortcuts' && <ShortcutsDialog onClose={() => setDialog(null)} />}
       {settingsPage && (
         <SettingsDialog
@@ -1389,17 +1275,6 @@ function ScriptApp({ session, onSignOut, onGuestExpired, onOpenAdmin, onOpenProf
         <PasswordDialog session={session} onClose={() => setDialog(null)} />
       )}
 
-      {dialog === 'production' && (
-        <SubscribeDialog
-          session={session}
-          plan={PRODUCTION_PLAN}
-          onChanged={() => setBillingTick((t) => t + 1)}
-          onClose={() => {
-            setDialog(null);
-            setBillingTick((t) => t + 1);
-          }}
-        />
-      )}
       {dialog === 'download' && (
         <DownloadDialog
           onClose={() => setDialog(null)}

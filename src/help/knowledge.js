@@ -160,7 +160,7 @@ export const TOPICS = [
     id: 'offline',
     q: 'Does it work offline?',
     keywords: ['offline', 'internet', 'install', 'desktop', 'app', 'pwa', 'no connection'],
-    a: 'Yes. Everything except Google sign-in and opening a map works with no connection at all.\n\nTo install it as a desktop app, use the browser menu → **Apps → Install this site as an app**. It then opens in its own window and keeps working on a train.',
+    a: 'Yes. Everything except opening a map, checking for updates, and dictation or translation through an online service works with no connection at all.\n\nTo install it as a desktop app, use the browser menu → **Apps → Install this site as an app**. It then opens in its own window and keeps working on a train.',
   },
   {
     id: 'update',
