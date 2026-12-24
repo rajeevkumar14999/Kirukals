@@ -502,11 +502,11 @@ body {
    mirror the only thing drawing type, and the highlight becomes a pale wash
    under it rather than a block over it. */
 .row__input::selection {
-  background: rgb(26 115 232 / 0.26);
+  background: var(--select, rgb(26 115 232 / 0.26));
   color: transparent;
 }
 .row__mirror::selection {
-  background: rgb(26 115 232 / 0.26);
+  background: var(--select, rgb(26 115 232 / 0.26));
 }
 
 .row--active::before {
@@ -1105,9 +1105,21 @@ kbd {
   pointer-events: none;
   z-index: 0;
 }
+/* A soft neon for each kind of line, so a selection shows what is in it.
+   Solid rather than translucent: wrapped lines overlap by a hair, and a
+   see-through colour draws a darker seam wherever they do. */
+.row--scene_heading { --select: #fff4b8; } /* yellow */
+.row--action        { --select: #cffbdf; } /* green  */
+.row--character     { --select: #ffd6f1; } /* pink   */
+.row--parenthetical { --select: #eadcff; } /* violet */
+.row--dialogue      { --select: #cdf4ff; } /* cyan   */
+.row--transition    { --select: #ffe1c4; } /* orange */
+.row--shot          { --select: #edfbbd; } /* lime   */
+/* Or one colour for all of them: Customize → Display. */
+.editor--one-highlight .row { --select: #f8e6c4; }
+
 .row__selection mark {
-  background: Highlight;
-  background: color-mix(in srgb, var(--accent) 38%, transparent);
+  background: var(--select, Highlight);
   color: transparent;
 }
 
@@ -1116,6 +1128,8 @@ kbd {
    passage only raises the question of what it is doing there. */
 .pages--selecting .row__input { caret-color: transparent; }
 .pages--selecting .row__input::selection { background: transparent; }
+/* Nor does the band that marks the caret's line, which would tint its colour. */
+.pages--selecting .row--active .row__stack::after { background: none; }
 
 /* ------------------------------------------------------------------ *
    Revisions, locked pages, and dragging things about

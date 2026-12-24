@@ -1090,7 +1090,7 @@ export default function Editor({
   /* ---------------- render ---------------- */
 
   return (
-    <div className="editor" style={{ zoom: prefs.zoom }}>
+    <div className={`editor${prefs.highlightByType === false ? ' editor--one-highlight' : ''}`} style={{ zoom: prefs.zoom }}>
       {/* Real sheets, not one long roll: each page is its own piece of paper
           with the page number in its top margin, exactly where a printed
           script carries it. */}
