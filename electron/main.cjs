@@ -77,8 +77,8 @@ const SPLASH_HOLD_MS = 5000;
 
 function createSplash() {
   splash = new BrowserWindow({
-    width: 460,
-    height: 300,
+    width: 720,
+    height: 420,
     frame: false,
     resizable: false,
     movable: false,
@@ -90,13 +90,10 @@ function createSplash() {
     webPreferences: { nodeIntegration: false, contextIsolation: true },
   });
 
-  splash.loadFile(path.join(__dirname, 'splash.html'));
-  splash.once('ready-to-show', () => {
-    splash.show();
-    splash.webContents.executeJavaScript(
-      `window.postMessage({ version: ${JSON.stringify(app.getVersion())} }, '*')`,
-    ).catch(() => {});
+  splash.loadFile(path.join(__dirname, 'splash.html'), {
+    query: { v: app.getVersion() },
   });
+  splash.once('ready-to-show', () => splash?.show());
 
   return splash;
 }
