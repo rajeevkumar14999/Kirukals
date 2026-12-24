@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { TYPE_ORDER, TYPES } from '../screenplay/elements';
 import { isAdmin } from '../auth/session';
+import Icon from './Icon';
 import MenuBar from './MenuBar';
 import { formatLeft } from '../billing/trial';
 import '../styles/billing.css';
@@ -68,12 +69,12 @@ export default function TopBar({
             the app does not need to tell you its own name while you write. */}
         <MenuBar menus={menus} />
 
-        <span className="topbar__saved">
+        <span key={savedAt} className={`topbar__saved${savedAt ? ' is-saved' : ''}`}>
           {savedAt ? `Saved ${new Date(savedAt).toLocaleTimeString()}` : 'Saving…'}
         </span>
       </div>
 
-      <div className="topbar__center">
+      <div className="topbar__center slate">
         <select
           className="type-select"
           value={activeType || 'action'}
@@ -90,17 +91,19 @@ export default function TopBar({
         {/* Dictation sits beside the element type because that is what it
             writes into: the line you are on, as the type you are in. */}
         <button
-          className="btn btn--mic"
+          className="slate__mic"
           onClick={onVoice}
           title="Voice Studio — dictate into the script (Ctrl+Alt+V)"
           aria-label="Voice Studio — dictate into the script"
         >
-          🎙
+          <Icon name="mic" />
         </button>
       </div>
 
       <div className="topbar__right">
-        <span className="pagecount">{stats.pageCount} pp · ~{stats.runtime} min</span>
+        <span className="pagecount" title="Pages, and roughly how long they run on screen">
+          <b>{stats.pageCount}</b> pp <i aria-hidden="true">/</i> <b>~{stats.runtime}</b> min
+        </span>
 
         {session?.guest ? (
           // A guest cannot subscribe, so this is a warning rather than a button:
@@ -164,7 +167,7 @@ export default function TopBar({
           title={unread ? `${unread} new notification${unread === 1 ? '' : 's'}` : 'Community'}
           aria-label="Community and notifications"
         >
-          ⌂
+          <Icon name="people" />
           {unread > 0 && <span className="bell__count">{unread > 9 ? '9+' : unread}</span>}
         </button>
 

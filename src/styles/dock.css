@@ -2,48 +2,76 @@
    The dock, its menu, the panels it drives, and the tool dialogs.
  * ------------------------------------------------------------------ */
 
+/* A strip of film: perforations down the outer edge, a frame for each section,
+   and the light behind the one you are in. */
 .dock {
-  flex: 0 0 72px;
-  width: 72px;
+  flex: 0 0 var(--dock-width);
+  width: var(--dock-width);
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  padding: 8px 0;
-  background: var(--bg-2);
+  padding: 10px 7px 10px 19px;
+  background:
+    linear-gradient(to bottom, transparent 7px, var(--perf) 7px 15px, transparent 15px)
+      6px calc(var(--frame, 0) * -60px) / 6px 20px repeat-y,
+    linear-gradient(90deg, rgb(0 0 0 / 0.16) 0 17px, transparent 17px),
+    var(--bar-side);
   border-right: 1px solid var(--line);
   overflow: hidden auto;
 }
-.dock__group { display: flex; flex-direction: column; }
+html[data-theme='light'] .dock {
+  background:
+    linear-gradient(to bottom, transparent 7px, var(--perf) 7px 15px, transparent 15px)
+      6px calc(var(--frame, 0) * -60px) / 6px 20px repeat-y,
+    linear-gradient(90deg, #f4efe4 0 17px, transparent 17px),
+    var(--bar-side);
+}
+.dock__group { position: relative; display: flex; flex-direction: column; gap: 4px; }
+
+/* The light behind the current frame. One element that travels, sized to one
+   frame of the group: its height less the gaps, shared between them. */
+.dock__lamp {
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  height: calc((100% - (var(--frames) - 1) * 4px) / var(--frames));
+  transform: translateY(calc(var(--frame) * (100% + 4px)));
+  background: var(--lit);
+  border: 1px solid var(--lit-line);
+  border-radius: 7px;
+  pointer-events: none;
+}
+.dock__lamp.is-out { opacity: 0; }
 
 .dock__item {
   position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 4px;
-  padding: 10px 4px 8px;
+  gap: 5px;
+  padding: 9px 0 7px;
   background: none;
-  border: 0;
-  border-left: 2px solid transparent;
+  border: 1px solid transparent;
+  border-radius: 7px;
   color: var(--text-dim);
   cursor: pointer;
   font: inherit;
+  transition: color 0.12s, background-color 0.12s;
 }
 .dock__item svg {
-  width: 22px; height: 22px;
+  width: 21px; height: 21px;
   fill: none;
   stroke: currentColor;
-  stroke-width: 1.7;
+  stroke-width: 1.6;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
-.dock__item i { font-style: normal; font-size: 10px; }
-.dock__item:hover { color: var(--text); background: var(--bg-3); }
-.dock__item.is-active { color: var(--accent); border-left-color: var(--accent); }
+.dock__item i { font-style: normal; font-size: 10.5px; line-height: 1.1; }
+.dock__item:hover { color: var(--text); background: var(--hover); }
+.dock__item.is-active { background: none; color: var(--accent); }
 
 .dock__badge {
   position: absolute;
-  top: 6px; right: 12px;
+  top: 4px; right: 7px;
   min-width: 15px;
   padding: 1px 4px;
   background: var(--accent);
@@ -59,7 +87,7 @@
 
 .menupanel {
   position: absolute;
-  top: 0; left: 72px;
+  top: 0; left: var(--dock-width);
   z-index: 50;
   width: 300px;
   max-height: 100%;
@@ -129,7 +157,7 @@
 .menupanel__list button kbd { color: var(--text-dim); font: inherit; font-size: 11px; }
 .menupanel__list button i { color: var(--text-dim); font-style: normal; }
 .menupanel__list button:hover:not(:disabled),
-.menupanel__list button.is-cursor { background: var(--bg-3); }
+.menupanel__list button.is-cursor { background: var(--lit); }
 .menupanel__list button:disabled { color: var(--text-dim); cursor: default; }
 
 .menupanel__badge {
@@ -151,20 +179,23 @@
 
 /* --------------------------- sidebar sections --------------------------- */
 
-.sidebar__head { padding: 12px 14px; border-bottom: 1px solid var(--line); }
+.sidebar__head { padding: 17px 20px 13px; border-bottom: 1px solid var(--line); }
+/* Set like a slugline, because it is one: it says where you are. */
 .sidebar__head h2 {
   margin: 0;
-  color: var(--text-dim);
-  font-size: 13px;
-  letter-spacing: 0.04em;
+  color: var(--text);
+  font-family: var(--script-font);
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1;
   text-transform: uppercase;
 }
 .sidebar__sub {
-  margin: 20px 0 6px;
+  margin: 24px 0 8px;
+  padding: 0 8px;
   color: var(--text-dim);
-  font-size: 10px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font-size: 12px;
+  font-weight: 600;
 }
 
 .pin-list { list-style: none; margin: 0; padding: 0; }
@@ -178,7 +209,7 @@
   text-align: left;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
-.pin-list li > button:first-child:hover { background: var(--bg-3); }
+.pin-list li > button:first-child:hover { background: var(--hover); }
 
 .cards { display: grid; gap: 10px; }
 .card {
@@ -229,7 +260,7 @@
   background: none; border: 0; border-radius: 6px;
   color: var(--text); cursor: pointer; font: inherit; text-align: left;
 }
-.tool-menu button:hover { background: var(--bg-3); }
+.tool-menu button:hover { background: var(--hover); }
 .tool-menu kbd { color: var(--text-dim); font: inherit; font-size: 11px; }
 
 .tag-group { margin-bottom: 12px; }

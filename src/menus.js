@@ -171,7 +171,6 @@ export function buildMenus(ctx) {
         { label: 'Shot division', run: () => openSheet('shots') },
         { label: 'Shoot plan', run: () => openSheet('plan') },
         { sep: true },
-        { sep: true },
         {
           label: 'Revisions…',
           run: () => setDialog('revisions'),
