@@ -21,6 +21,7 @@
     "test": "node --import ./test/extensions.mjs test/accounts.test.mjs && node --import ./test/extensions.mjs test/backup.test.mjs",
     "test:perf": "electron test/perf.cjs",
     "test:smoke": "electron test/smoke.cjs",
+    "test:import": "electron test/import.cjs",
     "test:build": "vite build --base ./",
     "release": "node scripts/release.cjs",
     "desktop:build:mac": "npm run build && electron-builder --mac",

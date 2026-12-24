@@ -8,8 +8,7 @@
 .doclist { list-style: none; margin: 0 0 6px; padding: 0; }
 .doclist li { display: flex; align-items: center; gap: 2px; }
 
-.doclist button,
-.doclist__file {
+.doclist button {
   flex: 1 1 auto;
   min-width: 0;
   display: flex;
@@ -24,10 +23,8 @@
   font: inherit;
   text-align: left;
 }
-.doclist button:hover,
-.doclist__file:hover { background: var(--hover); }
-.doclist button:hover .doclist__icon,
-.doclist__file:hover .doclist__icon { color: var(--accent); }
+.doclist button:hover { background: var(--hover); }
+.doclist button:hover .doclist__icon { color: var(--accent); }
 
 .doclist b {
   flex: 1 1 auto;

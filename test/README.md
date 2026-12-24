@@ -31,6 +31,7 @@ a time, because each wants the window to itself.
 | `perf.cjs` | How long does a keystroke take in a long script? |
 | `profile.cjs` | Where does that time go? |
 | `smoke.cjs` | Does the editor still work when only some of its pages are built? |
+| `import.cjs` | Does Import open from everywhere, at any window size, and read each format? |
 | `save.cjs` | What does one autosave of a long script cost? |
 
 ---

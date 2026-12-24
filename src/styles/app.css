@@ -336,7 +336,8 @@ body {
   overflow: auto;
   padding: 28px 20px 45vh;
   display: flex;
-  justify-content: center;
+  /* Safe: a page wider than the window keeps its left edge in reach. */
+  justify-content: safe center;
 }
 
 /* ----------------------------- sidebar ---------------------------- */
@@ -889,7 +890,14 @@ kbd {
 }
 
 @media (max-width: 820px) {
-  .sidebar { display: none; }
+  /* No room beside the page, so the panel opens over it. */
+  .sidebar {
+    position: absolute;
+    left: var(--dock-width); top: 0; bottom: 0;
+    z-index: 30;
+    width: min(290px, calc(100% - var(--dock-width)));
+    box-shadow: 14px 0 34px rgb(0 0 0 / 0.4);
+  }
   .topbar { flex-wrap: wrap; }
   .topbar__center, .topbar__right { flex-wrap: wrap; }
   .canvas { padding: 14px 8px 45vh; }

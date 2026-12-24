@@ -1,7 +1,6 @@
 import { useMemo, useState } from 'react';
 import Icon from './Icon';
 import TrashIcon from './TrashIcon';
-import { IMPORT_ACCEPT } from '../screenplay/import';
 import { TYPES } from '../screenplay/elements';
 import { extractCast, extractLocations } from '../screenplay/preproduction';
 import { flattenShots, sceneBlocks } from '../screenplay/shots';
@@ -52,7 +51,7 @@ export default function Sidebar({
   onNew,
   onOpen,
   onDelete,
-  onImportFile,
+  onImport,
   onCommand,
   onOpenDocument,
   onAddDocument,
@@ -206,23 +205,10 @@ export default function Sidebar({
 
             <ul className="doclist doclist--actions">
               <li>
-                <label className="doclist__file">
+                <button onClick={onImport}>
                   <span className="doclist__icon"><Icon name="import" /></span>
                   <b>Import</b>
-                  <input
-                    // File → Import reaches this input by name, so the menu
-                    // and the panel open the same picker.
-                    id="kirukals-import"
-                    type="file"
-                    accept={IMPORT_ACCEPT}
-                    hidden
-                    onChange={(e) => {
-                      const file = e.target.files?.[0];
-                      if (file) onImportFile(file);
-                      e.target.value = '';
-                    }}
-                  />
-                </label>
+                </button>
               </li>
               <li>
                 <button onClick={() => onCommand('export')}>

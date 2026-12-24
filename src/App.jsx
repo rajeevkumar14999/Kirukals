@@ -64,7 +64,7 @@ import { useScriptDoc } from './hooks/useScriptDoc';
 import { TYPES } from './screenplay/elements';
 import { collectVocabulary, computeStats, lockPages, paginate } from './screenplay/paginate';
 import { clearMarks, markChanged, toggleMark } from './screenplay/revisions';
-import { importScriptFile } from './screenplay/import';
+import { IMPORT_ACCEPT, importScriptFile } from './screenplay/import';
 import {
   download,
   printHtml,
@@ -89,6 +89,9 @@ import './styles/app.css';
 
 const slug = (s) =>
   (s || 'screenplay').replace(/[^\w\- ]+/g, '').trim().replace(/\s+/g, '-').toLowerCase() || 'screenplay';
+
+/** Too narrow for a panel beside the page: it opens over it. See app.css. */
+const isNarrow = () => window.matchMedia('(max-width: 820px)').matches;
 
 /**
  * Session gate. Themes are owned up here so the sign-in page and the editor
@@ -217,7 +220,7 @@ function ScriptApp({ session, onSignOut, onGuestExpired, onOpenAdmin, onOpenProf
   const [section, setSection] = useState('project');
   const [menuOpen, setMenuOpen] = useState(false);
   // The panel beside the rail can be put away to give the page the screen.
-  const [panelOpen, setPanelOpen] = useState(true);
+  const [panelOpen, setPanelOpen] = useState(() => !isNarrow());
   // Which document of this project is on the canvas: the script, the private
   // pad, or one the writer added.
   const [docView, setDocView] = useState('screenplay');
@@ -613,6 +616,11 @@ function ScriptApp({ session, onSignOut, onGuestExpired, onOpenAdmin, onOpenProf
     setIndex(loadIndex());
   };
 
+  // The menu and the Project panel both open this one picker. It lives in the
+  // app itself, so it is there whichever panel is open, or none.
+  const importInput = useRef(null);
+  const pickImport = () => importInput.current?.click();
+
   const importFile = async (file) => {
     setNotice(null);
     try {
@@ -627,6 +635,7 @@ function ScriptApp({ session, onSignOut, onGuestExpired, onOpenAdmin, onOpenProf
       });
       setIndex(loadIndex());
       reset(d);
+      if (isNarrow()) setPanelOpen(false); // it would be covering the script
       setNotice({
         kind: parsed.notes.length ? 'warn' : 'ok',
         text: [
@@ -965,7 +974,7 @@ function ScriptApp({ session, onSignOut, onGuestExpired, onOpenAdmin, onOpenProf
     newDoc, printScript, togglePin,
     setCommentTick, setDualTick,
     onOpenProfile, onSignOut,
-    onImport: () => document.getElementById('kirukals-import')?.click(),
+    onImport: pickImport,
     onHelp: () => window.dispatchEvent(new CustomEvent('kirukals:help')),
     toggleLock: lockPaging,
   });
@@ -1138,6 +1147,18 @@ function ScriptApp({ session, onSignOut, onGuestExpired, onOpenAdmin, onOpenProf
           onToggleTheme={() => setPrefs((p) => ({ ...p, theme: p.theme === 'dark' ? 'light' : 'dark' }))}
         />
 
+        <input
+          ref={importInput}
+          type="file"
+          accept={IMPORT_ACCEPT}
+          hidden
+          onChange={(e) => {
+            const file = e.target.files?.[0];
+            if (file) importFile(file);
+            e.target.value = '';
+          }}
+        />
+
         {menuOpen && <MenuPanel items={menuItems} onClose={() => setMenuOpen(false)} />}
 
         {panelOpen && (
@@ -1153,7 +1174,7 @@ function ScriptApp({ session, onSignOut, onGuestExpired, onOpenAdmin, onOpenProf
           onNew={newDoc}
           onOpen={openDoc}
           onDelete={removeDoc}
-          onImportFile={importFile}
+          onImport={pickImport}
           docView={docView}
           ppSheet={ppSheet}
           onOpenSheet={(sheet) => { setPpSheet(sheet); setDocView(`pp:${sheet}`); }}
