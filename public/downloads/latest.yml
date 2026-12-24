@@ -1,8 +1,8 @@
-version: 1.10.7
+version: 1.10.8
 files:
-  - url: Kirukals-Setup-1.10.7.exe
-    sha512: QofMJqD23W+ACMHNCL+AhgD6bKP8CDvIEg4N/1eua40Z29QsnEftDIoLRDIv3qy4JOycztqu+ugCblC18BrvOQ==
-    size: 101091225
-path: Kirukals-Setup-1.10.7.exe
-sha512: QofMJqD23W+ACMHNCL+AhgD6bKP8CDvIEg4N/1eua40Z29QsnEftDIoLRDIv3qy4JOycztqu+ugCblC18BrvOQ==
-releaseDate: '2026-12-24T11:14:18.586Z'
+  - url: Kirukals-Setup-1.10.8.exe
+    sha512: bDDrYpIP94Tgsp63VgAIByzmD5ex4xp8hWRZaPXtcQbbdy+FUBi5+HJiisoKxMumI2DgX0XlPzTBsKfODheU3g==
+    size: 100330181
+path: Kirukals-Setup-1.10.8.exe
+sha512: bDDrYpIP94Tgsp63VgAIByzmD5ex4xp8hWRZaPXtcQbbdy+FUBi5+HJiisoKxMumI2DgX0XlPzTBsKfODheU3g==
+releaseDate: '2026-12-24T15:36:26.563Z'
