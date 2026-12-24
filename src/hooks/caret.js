@@ -61,3 +61,52 @@ export function caretColumn(el) {
   const nl = upto.lastIndexOf('\n');
   return el.selectionStart - (nl + 1);
 }
+
+/**
+ * Which character of a line is under a point on the screen.
+ *
+ * A textarea will not say. Asking the browser for the caret position at a
+ * point returns a node inside the field's own shadow tree, which cannot be
+ * matched against anything, so every answer had to be thrown away and the
+ * end of the line used instead — which is why dragging a selection used to
+ * snap to the end of whatever line it finished on.
+ *
+ * The mirror beside it is ordinary DOM holding the same glyphs at the same
+ * metrics, so the question can be asked of that instead: walk its text, find
+ * the run the point is inside, and narrow down to the character by halving.
+ */
+export function offsetAtPoint(mirror, x, y) {
+  if (!mirror) return null;
+  const walker = document.createTreeWalker(mirror, NodeFilter.SHOW_TEXT);
+  const range = document.createRange();
+  let base = 0;
+  let best = null;
+
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    const len = node.nodeValue.length;
+    // The rows this run occupies; a wrapped run has more than one.
+    range.selectNodeContents(node);
+    for (const rect of range.getClientRects()) {
+      if (y < rect.top || y > rect.bottom) continue;
+      // The point is on this run's row. Halve the run until one character
+      // is left, keeping whichever half the point falls in.
+      let lo = 0;
+      let hi = len;
+      while (lo < hi) {
+        const mid = (lo + hi) >> 1;
+        range.setStart(node, mid);
+        range.setEnd(node, Math.min(mid + 1, len));
+        const r = range.getBoundingClientRect();
+        if (y > r.bottom) lo = mid + 1;
+        else if (y < r.top) hi = mid;
+        else if (x > r.left + r.width / 2) lo = mid + 1;
+        else hi = mid;
+      }
+      best = base + lo;
+      break;
+    }
+    if (best !== null) break;
+    base += len;
+  }
+  return best;
+}

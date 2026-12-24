@@ -442,7 +442,8 @@ body {
 .row__stack { position: relative; }
 
 .row__input,
-.row__mirror {
+.row__mirror,
+.row__selection {
   display: block;
   width: 100%;
   font: inherit;
@@ -1083,4 +1084,102 @@ kbd {
   color: var(--muted, #99a1ae);
   font-size: 13px;
   line-height: 1.5;
+}
+
+/* The dictation button, beside the element type it writes into. */
+.btn--mic { font-size: 15px; line-height: 1; padding: 5px 9px; }
+
+/* ------------------------------------------------------------------ *
+   A selection that crosses lines.
+
+   The browser highlights only the one field that has focus, so a selection
+   running over four speeches would show in one of them and nowhere else.
+   This band is painted underneath the glyphs, in the same metrics, so it
+   falls exactly where the characters are.
+ * ------------------------------------------------------------------ */
+
+.row__selection {
+  position: absolute;
+  inset: 0;
+  color: transparent;
+  pointer-events: none;
+  z-index: 0;
+}
+.row__selection mark {
+  background: Highlight;
+  background: color-mix(in srgb, var(--accent) 38%, transparent);
+  color: transparent;
+}
+
+/* While the editor is drawing the selection the caret is not where the
+   writing is happening, and a blinking one in the middle of a highlighted
+   passage only raises the question of what it is doing there. */
+.pages--selecting .row__input { caret-color: transparent; }
+.pages--selecting .row__input::selection { background: transparent; }
+
+/* ------------------------------------------------------------------ *
+   Revisions, locked pages, and dragging things about
+ * ------------------------------------------------------------------ */
+
+/* The asterisk against a changed line, in the margin where a production
+   draft carries it. On screen it takes the revision's colour, which is how
+   a writer tells this round's changes from the last one's. */
+.row__revision {
+  position: absolute;
+  right: -22px;
+  top: 0;
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 15px;
+  line-height: 1.2;
+  cursor: pointer;
+  opacity: 0.85;
+}
+.row__revision:hover { opacity: 1; }
+
+/* The type label shares this margin, so it stands aside for the asterisk
+   rather than printing on top of it. */
+.row--revised .row__tag { right: -104px; }
+
+/* The grip a scene is dragged by. It keeps out of the way until the line is
+   the one being worked on — a page full of handles is a page of clutter. */
+.row__grip {
+  position: absolute;
+  /* Clear of the comment button at -34px: a scene heading can carry both. */
+  left: -58px;
+  top: 1px;
+  padding: 0 4px;
+  color: var(--muted);
+  cursor: grab;
+  opacity: 0;
+  transition: opacity 0.12s ease;
+  user-select: none;
+}
+.row:hover .row__grip,
+.row--active .row__grip { opacity: 0.6; }
+.row__grip:hover { opacity: 1; }
+.pages--scene-drag .row__grip { cursor: grabbing; }
+
+/* While a scene is in the air, the page stops competing for attention. */
+.pages--scene-drag { cursor: grabbing; }
+.pages--scene-drag .row__input { pointer-events: none; }
+
+/* Carrying a passage to a new home: the caret is the drop point, so it has
+   to be visible even though a multi-line selection normally hides it. */
+.pages--dropping .row__input { caret-color: var(--accent); }
+.pages--dropping { cursor: grabbing; }
+
+/* The scene in the air, and the heading it would land above. */
+.row--lifted { opacity: 0.45; }
+.row--drop-above::before {
+  content: '';
+  position: absolute;
+  left: -24px;
+  right: -24px;
+  top: -4px;
+  height: 2px;
+  background: var(--accent);
+  border-radius: 2px;
 }
