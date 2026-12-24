@@ -236,6 +236,11 @@ way a push or email fan-out would need.
 
 ## Subscription — ₹99 / month over UPI
 
+> **Switched off: Kirukals is free.** `FREE` in [`src/billing/free.js`](src/billing/free.js)
+> is `true`, so there is no trial clock, no lock, no script limit, and the
+> Membership screens are hidden. Everything below still exists and comes back
+> exactly as described if that flag is set to `false`.
+
 Kirukals Pro is ₹99 a month, collected with a UPI QR. The **Upgrade ₹99** chip in
 the toolbar opens the payment screen; once a payment is approved the same chip
 reads `Pro · 31d`.

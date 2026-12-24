@@ -1,4 +1,4 @@
-import { isConfigured, supabase } from '../backend/supabase';
+import { askSite, hasSite } from '../backend/site';
 import { PLAN, PRODUCTION_PLAN } from './subscription';
 
 /**
@@ -7,7 +7,7 @@ import { PLAN, PRODUCTION_PLAN } from './subscription';
  * The price used to be written here and again on the website, which meant the
  * shop and the app could disagree about what a month costs — and the one a
  * customer believes is whichever they happened to read last. The website's
- * console is now the only place a price is set, and this reads the same table.
+ * console is now the only place a price is set.
  *
  * Everything below is arranged so the app never gets worse for asking:
  *
@@ -18,9 +18,9 @@ import { PLAN, PRODUCTION_PLAN } from './subscription';
  *   no network and no cache still has something honest to show, and it is the
  *   figure this build shipped with.
  *
- * The rows are public by design — `read plans on sale` lets anybody select an
- * active plan, because somebody who has not signed in still has to be told
- * what it costs.
+ * Asked of the website rather than the table. The price is the website's to
+ * decide — its console is where somebody sets one — and a second codebase
+ * reading the same rows is a second codebase that can disagree about them.
  */
 
 const KEY = 'kirukals.plans';
@@ -90,17 +90,15 @@ export async function loadPlans({ force = false } = {}) {
   const cached = read();
   if (cached?.plan) settle({ plan: cached.plan, production: cached.production }, 'cached');
 
-  if (!isConfigured() || !supabase) return state;
+  if (!hasSite()) return state;
   if (!force && cached?.at && Date.now() - cached.at < STALE_MS) return state;
 
   try {
-    const { data, error } = await supabase
-      .from('plans')
-      .select('id, name, price_paise, days, devices, sort')
-      .eq('active', true)
-      .order('sort', { ascending: true });
-
-    if (error || !data?.length) return state;
+    /* No token: a price is public, and asking for one should not require
+       somebody to have signed in first. */
+    const out = await askSite('/api/plans', { auth: false });
+    const data = out?.plans;
+    if (!data?.length) return state;
 
     const production = data.find(looksProduction);
     const writing = data.find((r) => !looksProduction(r)) || data[0];

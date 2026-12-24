@@ -24,7 +24,7 @@ const STATE = path.join(app.getPath('userData'), 'window.json');
  * beside it. Point this at wherever the site is served from — the same origin
  * that offers the download in the first place — or override it at build time.
  */
-const UPDATE_URL = process.env.KIRUKALS_UPDATE_URL || 'http://localhost:4173/downloads/';
+const UPDATE_URL = process.env.KIRUKALS_UPDATE_URL || 'https://kirukals.in/downloads/';
 
 /**
  * Signing in with Google, from an app that has no web address.

@@ -210,6 +210,7 @@ function friendly(message = '') {
   const m = message.toLowerCase();
 
   if (m.includes('invalid login')) return 'That email and password do not match an account.';
+  if (m.includes('banned')) return 'This account has been blocked by Kirukals. Contact support if you think this is a mistake.';
   if (m.includes('already registered') || m.includes('already been registered')) {
     return 'There is already an account with that email. Sign in instead.';
   }

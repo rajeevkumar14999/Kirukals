@@ -79,7 +79,7 @@
     "publish": [
       {
         "provider": "generic",
-        "url": "http://localhost:4173/downloads/"
+        "url": "https://kirukals.in/downloads/"
       }
     ],
     "nsis": {

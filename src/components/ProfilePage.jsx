@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { ApplyDialog, PostComposer } from './CommunityDialogs';
 import ChatPanel from './ChatPanel';
 import Presence from './Presence';
+import { FREE } from '../billing/free';
 import { onlineUids, setSharePresence, sharesPresence } from '../auth/activity';
 import {
   applicationsFor,
@@ -173,7 +174,7 @@ export default function ProfilePage({ session, onExit, initialTab = 'board', ini
       </p>
 
       <nav className="cm-tabs">
-        {TABS.map((t) => (
+        {TABS.filter((t) => !(FREE && t.id === 'plan')).map((t) => (
           <button
             key={t.id}
             className={tab === t.id ? 'is-active' : ''}
@@ -445,7 +446,7 @@ export default function ProfilePage({ session, onExit, initialTab = 'board', ini
       {tab === 'update' && <AppUpdate />}
 
       {/* --------------------------- membership --------------------------- */}
-      {tab === 'plan' && (
+      {!FREE && tab === 'plan' && (
         <section className="cm-list">
           <article className="plan-card">
             <header>

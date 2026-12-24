@@ -54,14 +54,18 @@ import {
 } from './billing/subscription';
 import { cachedLicence, refreshLicence, worthChecking } from './billing/licence';
 import { ensureTrial, spendTrial, trialLeft } from './billing/trial';
+import { FREE } from './billing/free';
 import { unreadCount } from './community/store';
 import { getInstallPrompt, install, isInstalled, onInstallable } from './install';
 import { isConfigured as hasServer } from './backend/supabase';
 import { currentRemoteSession, signOutRemote } from './backend/account';
+import { startUsage } from './backend/usage';
 import { applyPendingUpdate, dismissUpdate, onUpdateReady, updatePending } from './update';
 
 // Read once by the sign-in page to explain why a guest was thrown out.
 export const GUEST_EXPIRED_FLAG = 'kirukals.guestExpired';
+// Set when the console has blocked this account; the sign-in page says why.
+export const BLOCKED_FLAG = 'kirukals.blocked';
 import { FindReplaceDialog, ShortcutsDialog, TitlePageDialog, WatermarkDialog } from './components/Dialogs';
 import { useSettled } from './hooks/useSettled';
 import { useScriptDoc } from './hooks/useScriptDoc';
@@ -163,11 +167,20 @@ export default function App() {
   useEffect(() => {
     if (!session) return undefined;
     const stop = startTracking(session);
+    // Active writing time for the Kirukals console, and the block check.
+    const stopUsage = startUsage(session, {
+      onBlocked: (reason) => {
+        sessionStorage.setItem(BLOCKED_FLAG, reason || ' ');
+        leaveRef.current?.();
+      },
+    });
     return () => {
       stop();
+      stopUsage();
       endSession();
     };
   }, [session]);
+  const leaveRef = useRef(null);
 
   const enter = (next) => {
     setScope(next.uid);
@@ -201,13 +214,16 @@ export default function App() {
     setView('editor');
     signingOut.current = false;
   };
+  leaveRef.current = leave;
 
   if (!session) {
     const guestExpired = sessionStorage.getItem(GUEST_EXPIRED_FLAG) === '1';
+    const blocked = sessionStorage.getItem(BLOCKED_FLAG);
     return (
       <AuthPage
-        onAuthed={enter}
+        onAuthed={(next) => { sessionStorage.removeItem(BLOCKED_FLAG); enter(next); }}
         guestExpired={guestExpired}
+        blockedReason={blocked}
         theme={prefs.theme}
         onToggleTheme={() => setPrefs((p) => ({ ...p, theme: p.theme === 'dark' ? 'light' : 'dark' }))}
       />
@@ -329,7 +345,7 @@ function ScriptApp({ session, onSignOut, onGuestExpired, onOpenAdmin, onOpenProf
   const [licence, setLicence] = useState(() => cachedLicence(session.uid));
 
   useEffect(() => {
-    if (session.guest) return undefined;
+    if (FREE || session.guest) return undefined;
     let stopped = false;
     const ask = () => {
       if (!worthChecking(session.uid)) return;
@@ -344,7 +360,8 @@ function ScriptApp({ session, onSignOut, onGuestExpired, onOpenAdmin, onOpenProf
 
   // Paid is what the server says. The old on-device ledger is still honoured
   // so that nobody who was already approved is suddenly not.
-  const paid = licence.active || subscription.status === 'active';
+  // While the app is free, everyone counts as paid: no clock, no lock, no limit.
+  const paid = FREE || licence.active || subscription.status === 'active';
   const isPro = paid;
   // Preproduction is sold on its own; billingTick refreshes it after a payment.
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -675,7 +692,7 @@ function ScriptApp({ session, onSignOut, onGuestExpired, onOpenAdmin, onOpenProf
 
   const newDoc = () => {
     // The free tier keeps a few scripts; past that the upgrade is the next step.
-    if (subscription.status !== 'active' && index.length >= FREE_SCRIPT_LIMIT) {
+    if (!paid && index.length >= FREE_SCRIPT_LIMIT) {
       setNotice({
         kind: 'warn',
         text: `A free account keeps ${FREE_SCRIPT_LIMIT} scripts. Upgrade to Kirukals Pro for unlimited scripts.`,
@@ -1149,7 +1166,7 @@ function ScriptApp({ session, onSignOut, onGuestExpired, onOpenAdmin, onOpenProf
         onOpenAdmin={onOpenAdmin}
         onOpenProfile={onOpenProfile}
         unread={unread}
-        subscription={subscription}
+        subscription={FREE ? null : subscription}
         canInstall={canInstall && !isInstalled()}
         onInstall={install}
         trialMs={exempt ? null : trialMs}

@@ -10,6 +10,7 @@
  * When the server arrives, `answer()` can fall back to a model for questions
  * that score badly here — the shape of the reply is already the same.
  */
+import { FREE } from '../billing/free';
 
 export const TOPICS = [
   /* ------------------------------ writing ------------------------------ */
@@ -184,14 +185,18 @@ export const TOPICS = [
     id: 'plans',
     q: 'What does it cost?',
     keywords: ['price', 'pricing', 'cost', 'costs', 'how much', 'much', 'charge', 'fee', 'money', 'pay', 'payment', 'upi', 'subscription', 'subscribe', 'plan', '99', '499', 'upgrade'],
-    a: '**Kirukals Pro — ₹99 a month** for the writing: unlimited scripts and every export format.\n\n**Kirukals Production — ₹499 a month** for the preproduction sheets: locations, casting, shot division, shoot plans, budget and pitch deck.\n\nPay by UPI in your profile. An admin confirms the payment against the bank record, and the plan starts then.',
-    where: 'Profile → Membership',
+    a: FREE
+      ? 'Nothing. Kirukals is free — every feature, unlimited scripts, every export format and the whole preproduction suite.'
+      : '**Kirukals Pro — ₹99 a month** for the writing: unlimited scripts and every export format.\n\n**Kirukals Production — ₹499 a month** for the preproduction sheets: locations, casting, shot division, shoot plans, budget and pitch deck.\n\nPay by UPI in your profile. An admin confirms the payment against the bank record, and the plan starts then.',
+    where: FREE ? undefined : 'Profile → Membership',
   },
   {
     id: 'trial',
     q: 'How long is the free trial?',
     keywords: ['trial', 'free', 'ten minutes', 'guest', 'expired'],
-    a: 'Ten minutes of writing per account, counted only while the tab is open. A guest session also gets ten minutes, but its drafts are erased when the time is up — create an account if you want to keep what you write.',
+    a: FREE
+      ? 'There is no trial and no time limit — Kirukals is free. A guest session keeps its drafts only until you leave it; create an account to keep what you write.'
+      : 'Ten minutes of writing per account, counted only while the tab is open. A guest session also gets ten minutes, but its drafts are erased when the time is up — create an account if you want to keep what you write.',
   },
   {
     id: 'community',

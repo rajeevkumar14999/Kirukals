@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { guestTrialSpent } from '../billing/trial';
+import { FREE } from '../billing/free';
 import { isConfigured as googleConfigured, renderButton } from '../auth/google';
 import { isDesktopApp } from '../downloads';
 import { isConfigured as hasServer } from '../backend/supabase';
@@ -61,10 +62,14 @@ function useTypewriter(enabled) {
   });
 }
 
-export default function AuthPage({ onAuthed, theme, onToggleTheme, guestExpired }) {
+// Accounts are created on the website, which also asks for phone, city and
+// profession; the app only signs in.
+const REGISTER_URL = 'https://kirukals.in/#download';
+
+export default function AuthPage({ onAuthed, theme, onToggleTheme, guestExpired, blockedReason }) {
   // Guest mode is a single ten-minute window per browser.
-  const guestUsed = guestTrialSpent();
-  const [mode, setMode] = useState(() => (accountsExist() ? 'signin' : 'signup'));
+  const guestUsed = !FREE && guestTrialSpent();
+  const [mode, setMode] = useState(() => (hasServer() || accountsExist() ? 'signin' : 'signup'));
   const [values, setValues] = useState({ name: '', email: '', password: '', confirm: '' });
   // The installed app deliberately does not keep anyone signed in across a
   // restart, so there is nothing to offer to remember.
@@ -324,6 +329,13 @@ export default function AuthPage({ onAuthed, theme, onToggleTheme, guestExpired 
 
           <p className="sheet__slug">{isSignup ? 'FADE IN:' : 'INT. YOUR DESK - CONTINUOUS'}</p>
 
+          {blockedReason != null && (
+            <p className="sheet__expired" role="alert">
+              This account has been blocked by Kirukals{blockedReason.trim() ? ` — ${blockedReason.trim()}` : ''}.
+              Contact support if you think this is a mistake.
+            </p>
+          )}
+
           {guestExpired && (
             <p className="sheet__expired" role="status">
               Your 10-minute guest session ended and its drafts were erased. Create an account —
@@ -478,13 +490,29 @@ export default function AuthPage({ onAuthed, theme, onToggleTheme, guestExpired 
               {busy ? 'One moment…' : isSignup ? 'Create account' : 'Sign in'}
             </button>
 
+            {/*
+              An account can be made here, with nothing but an email address
+              and a password. The website asks for more — a phone number, a
+              city, a profession — and that is worth something to whoever
+              reads it, so it is still offered first. But a writer who sat
+              down to write should not have to open a browser to begin, so
+              the short way is always on the page too.
+            */}
             <p className="sheet__switch">
               {isSignup ? 'Already have an account?' : 'New here?'}{' '}
               <button type="button" onClick={switchMode}>
-                {isSignup ? 'Sign in' : 'Create one'}
+                {isSignup ? 'Sign in' : 'Create one here'}
               </button>
             </p>
+            {hasServer() && !isSignup && (
+              <p className="sheet__note">
+                Or{' '}
+                <a href={REGISTER_URL} target="_blank" rel="noreferrer">register at kirukals.in</a>
+                {' '}— same account either way, and signing in here works with both.
+              </p>
+            )}
 
+            {!hasServer() && (<>
             <div className="sheet__or"><span>or</span></div>
 
             <button
@@ -499,8 +527,11 @@ export default function AuthPage({ onAuthed, theme, onToggleTheme, guestExpired 
             <p className="sheet__note">
               {guestUsed
                 ? 'Guest mode gives one 10-minute session per browser, and this one has been used. Create an account to keep writing.'
-                : 'Accounts are stored in this browser only, so your pages never leave your machine. Guest mode lasts 10 minutes and its drafts are erased when the time is up.'}
+                : FREE
+                  ? 'Accounts are stored in this browser only, so your pages never leave your machine. Guest drafts are erased when you leave the guest session — create an account to keep them.'
+                  : 'Accounts are stored in this browser only, so your pages never leave your machine. Guest mode lasts 10 minutes and its drafts are erased when the time is up.'}
             </p>
+            </>)}
           </form>
 
           <p className="sheet__page-no">1.</p>

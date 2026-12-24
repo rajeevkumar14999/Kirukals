@@ -1,4 +1,4 @@
-import { isConfigured, supabase } from '../backend/supabase';
+import { askSite, hasSite } from '../backend/site';
 
 /**
  * Whether this account has paid, asked of the server.
@@ -62,23 +62,18 @@ export function cachedLicence(uid) {
  * key in this app that could read anybody else's row.
  */
 export async function refreshLicence(uid) {
-  if (!isConfigured() || !uid) return cachedLicence(uid);
+  if (!hasSite() || !uid) return cachedLicence(uid);
 
   try {
-    const { data, error } = await supabase
-      .from('purchases')
-      .select('expires_at')
-      .eq('user_id', uid)
-      .eq('status', 'paid')
-      .order('expires_at', { ascending: false })
-      .limit(1);
+    /* The website answers this now. It writes the purchase when Razorpay
+       confirms, so it is the place that knows — and one answer means the app
+       and the shop cannot disagree about whether somebody has paid. */
+    const out = await askSite('/api/me/licence');
+    if (!out) throw new Error('no answer');
 
-    if (error) throw error;
-
-    const expiresAt = data?.[0]?.expires_at || null;
     const answer = {
-      active: Boolean(expiresAt) && new Date(expiresAt) > new Date(),
-      expiresAt,
+      active: Boolean(out.active),
+      expiresAt: out.expiresAt || null,
       checkedAt: Date.now(),
     };
     write({ ...read(), [uid]: answer });
