@@ -21,8 +21,8 @@ const STATE = path.join(app.getPath('userData'), 'window.json');
  * Where new versions are published.
  *
  * The folder holds the installer and the `latest.yml` electron-builder writes
- * beside it. Point this at wherever the site is served from â€” the same origin
- * that offers the download in the first place â€” or override it at build time.
+ * beside it. Point this at wherever the site is served from — the same origin
+ * that offers the download in the first place — or override it at build time.
  */
 const UPDATE_URL = process.env.KIRUKALS_UPDATE_URL || 'http://localhost:4173/downloads/';
 
@@ -38,8 +38,8 @@ const SCHEME = 'kirukals';
 
 /**
  * The desktop OAuth client, written in at build time by
- * scripts/google-config.cjs. A desktop client's secret is not confidential â€”
- * Google says as much, and PKCE is what actually protects the exchange â€” but
+ * scripts/google-config.cjs. A desktop client's secret is not confidential —
+ * Google says as much, and PKCE is what actually protects the exchange — but
  * it is generated rather than committed all the same.
  */
 let GOOGLE_CLIENT_ID = '';
@@ -115,7 +115,7 @@ function saveState(win) {
  *
  * An editor of this size takes a second or two to be ready, and a blank
  * rectangle in that gap reads as a program that has hung. The splash is shown
- * immediately, and closes the moment the real window has something to show â€”
+ * immediately, and closes the moment the real window has something to show —
  * it is never left up for effect longer than the loading actually takes,
  * beyond a short minimum that stops it flashing.
  */
@@ -222,8 +222,8 @@ function createWindow() {
       contextIsolation: true,
       spellcheck: true,
       preload: path.join(__dirname, 'preload.cjs'),
-      // A shipped copy has no developer tools. This is not real protection â€”
-      // the code inside an asar can be extracted by anyone who means to â€” but
+      // A shipped copy has no developer tools. This is not real protection —
+      // the code inside an asar can be extracted by anyone who means to — but
       // it keeps the app from being casually opened up and edited in place.
       devTools: isDev,
     },
@@ -233,7 +233,7 @@ function createWindow() {
    * What the page inside is allowed to ask the machine for.
    *
    * One thing: the microphone, and only for dictation. Everything else a web
-   * page can request â€” the camera, the location, notifications â€” is refused
+   * page can request — the camera, the location, notifications — is refused
    * outright, because nothing in this app has any use for them and a window
    * that grants what it is asked is how an app ends up with a permission
    * nobody chose to give it.
@@ -246,9 +246,9 @@ function createWindow() {
   // which put the app on screen behind the splash before it had finished.
   wire(win);
 
-  // The splash is held for its full time even when the app is ready sooner â€”
+  // The splash is held for its full time even when the app is ready sooner —
   // the app waits for it, never the other way round. Whatever happens after
-  // that â€” ready, failed, or a page that never reports itself â€” it comes down.
+  // that — ready, failed, or a page that never reports itself — it comes down.
   const shownAt = Date.now();
   let handedOver = false;
 
@@ -259,7 +259,7 @@ function createWindow() {
     setTimeout(() => {
       closeSplash();
       if (!win.isDestroyed()) {
-        // Size it the way it was left, then show it â€” in that order.
+        // Size it the way it was left, then show it — in that order.
         if (state.maximized) win.maximize();
         win.show();
         win.focus();
@@ -336,14 +336,14 @@ if (!app.requestSingleInstanceLock()) {
   });
 
   // The renderer asks; the main process does. Nothing updates behind anyone's
-  // back â€” a download starts only when someone presses the button.
+  // back — a download starts only when someone presses the button.
   ipcMain.handle('app:version', () => app.getVersion());
 
   /**
    * Closing the window on unwritten work.
    *
    * The app autosaves, so nearly every close has nothing to lose and goes
-   * straight through â€” a dialog that appears when there is nothing to save
+   * straight through — a dialog that appears when there is nothing to save
    * only teaches people to dismiss it unread, and then the one that mattered
    * gets dismissed too. When there genuinely is unwritten work the writer is
    * given the three answers this question always has: save and go, discard and
@@ -356,7 +356,7 @@ if (!app.requestSingleInstanceLock()) {
    *
    * On the web an export is a blob and a hidden link, and the browser drops
    * the file into Downloads. In a packaged app that same trick fails silently
-   * â€” there is no browser to catch the click â€” which is why export appeared to
+   * — there is no browser to catch the click — which is why export appeared to
    * do nothing. So the desktop asks the operating system for a save dialog,
    * the writer picks the folder and the name, and the file is written by the
    * main process. That is what Final Draft does, and it is what people expect:
@@ -420,7 +420,7 @@ if (!app.requestSingleInstanceLock()) {
       await new Promise((r) => setTimeout(r, 400));
       const pdf = await sheet.webContents.printToPDF({
         pageSize: paper === 'a4' ? 'A4' : 'Letter',
-        // The margins are already in the page itself â€” the 1.5in binding edge
+        // The margins are already in the page itself — the 1.5in binding edge
         // a script is required to have. Letting the printer add its own on top
         // would push every line half an inch inwards.
         margins: { marginType: 'none' },
@@ -434,7 +434,7 @@ if (!app.requestSingleInstanceLock()) {
     }
   });
 
-  // "Show me where it went" â€” the file, selected, in Explorer or Finder.
+  // "Show me where it went" — the file, selected, in Explorer or Finder.
   ipcMain.handle('export:reveal', (_event, filePath) => {
     shell.showItemInFolder(filePath);
   });
@@ -490,7 +490,7 @@ if (!app.requestSingleInstanceLock()) {
     }
   });
   ipcMain.handle('update:install', () => {
-    // Quit, run the installer, come back â€” the writer's scripts are on disk
+    // Quit, run the installer, come back — the writer's scripts are on disk
     // and untouched by any of it.
     setImmediate(() => autoUpdater.quitAndInstall(false, true));
     return { state: 'installing' };
@@ -498,7 +498,7 @@ if (!app.requestSingleInstanceLock()) {
 
   app.whenReady().then(() => {
     // The menu bar is hidden; the app has its own. Keep the accelerators that
-    // a window needs â€” copy, paste, print, quit â€” and nothing else.
+    // a window needs — copy, paste, print, quit — and nothing else.
     Menu.setApplicationMenu(
       Menu.buildFromTemplate([
         {
