@@ -307,11 +307,14 @@ export function printHtml(doc, opts) {
       .join('');
     // A shooting script carries the scene number in both margins, so it can be
     // found from either side of an open binder.
+    // The revision asterisk. It prints in the right margin, because that is
+    // where an actor's eye runs down a page looking for what has changed.
+    const star = el.revision ? '<i class="rev">*</i>' : '';
     if (cfg.sceneNumbers && el.type === 'scene_heading' && sceneNo.has(el.id)) {
       const n = sceneNo.get(el.id);
-      return `<p class="el scene_heading"><i class="sn sn--l">${n}</i>${html || '&nbsp;'}<i class="sn sn--r">${n}</i></p>`;
+      return `<p class="el scene_heading"><i class="sn sn--l">${n}</i>${html || '&nbsp;'}<i class="sn sn--r">${n}</i>${star}</p>`;
     }
-    return `<p class="el ${el.type}">${html || '&nbsp;'}</p>`;
+    return `<p class="el ${el.type}">${html || '&nbsp;'}${star}</p>`;
   };
 
   // Break the script into sheets exactly the way the editor does, rather than
@@ -319,7 +322,7 @@ export function printHtml(doc, opts) {
   // same places. What is printed is then what was written, page for page — and
   // each sheet can carry its own folio, which flowed text cannot.
   const byId = new Map(doc.elements.map((el) => [el.id, el]));
-  const { pages } = paginate(doc.elements);
+  const { pages, labels } = paginate(doc.elements, doc.lock);
   // A watermark names whoever this copy was printed for, so it goes on every
   // page including the title page — a stamp with gaps in it is no stamp.
   const wm = doc.watermark;
@@ -338,9 +341,10 @@ export function printHtml(doc, opts) {
             : elementHtml(row.el),
         )
         .join('\n');
-      // Page one goes unnumbered, as a script always has.
+      // Page one goes unnumbered — and so, once the pages are locked, does
+      // nothing else: an A-page is called 42A wherever it falls.
       const folio = cfg.pdfPageNumbers !== false && i > 0
-        ? `<span class="folio">${i + 1}.</span>`
+        ? `<span class="folio">${labels[i]}.</span>`
         : '';
       return `<section class="sheet">${stamp}${folio}\n${body}\n</section>`;
     })
@@ -397,6 +401,12 @@ export function printHtml(doc, opts) {
   /* Top right, half an inch down, followed by a period — where a page number
      has gone since scripts were typed. */
   .folio { position: absolute; top: 0.5in; right: ${cfg.marginRight}in; }
+
+  /* The revision asterisk, in the right margin against the line it marks.
+     It is printed black like everything else: the colour of a revision is
+     the colour of the paper it goes out on, not of the ink. */
+  p.el { position: relative; }
+  .rev { position: absolute; right: -0.45in; font-style: normal; }
 
   /* Scene numbers sit outside the text block, in the margins either side. */
   .sn { position: absolute; font-style: normal; }

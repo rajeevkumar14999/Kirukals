@@ -20,7 +20,17 @@ function ElementRow({
   // Every way a caret moves without the line changing: clicked in, arrowed
   // through, typed into. Undo needs where it was, not just which line.
   onCaretMove,
-  onClick,
+  // While a selection crosses lines the browser draws nothing here — it only
+  // ever highlights the one field with focus — so the row paints its own.
+  selFrom,
+  selTo,
+  // The colour of the revision this line was last changed in, if marking
+  // was on at the time; and the handle a scene is dragged by.
+  revision,
+  onMark,
+  onSceneDragStart,
+  sceneLifted,
+  sceneOver,
 }) {
   const ref = useRef(null);
   const cfg = TYPES[element.type];
@@ -48,6 +58,9 @@ function ElementRow({
         isActive ? 'row--active' : '',
         dimmed ? 'row--dimmed' : '',
         comments?.length ? 'row--commented' : '',
+        revision ? 'row--revised' : '',
+        sceneLifted ? 'row--lifted' : '',
+        sceneOver ? 'row--drop-above' : '',
         threadOpen ? 'row--thread' : '',
       ].filter(Boolean).join(' ')}
       style={{
@@ -73,6 +86,18 @@ function ElementRow({
         the markers are dimmed rather than hidden.
       */}
       <div className="row__stack">
+        {selFrom !== undefined && selTo !== undefined && (
+          /*
+            The highlight, drawn underneath the text in the same metrics, so
+            the band falls exactly on the characters it covers. The glyphs
+            here are invisible: they are present only to push the band to the
+            right place, and the mirror above draws the ones you read.
+          */
+          <div className="row__selection" style={shared} aria-hidden="true">
+            <span>{element.text.slice(0, selFrom)}</span>
+            <mark>{element.text.slice(selFrom, selTo) || ' '}</mark>
+          </div>
+        )}
         <textarea
           ref={ref}
           className="row__input"
@@ -91,7 +116,6 @@ function ElementRow({
           onKeyUp={onCaretMove}
           onKeyDown={(e) => onKeyDown(e, index)}
           onFocus={() => onFocus(index)}
-          onClick={onClick}
         />
         <div
           className="row__mirror"
@@ -112,6 +136,36 @@ function ElementRow({
           <span aria-hidden="true">💬</span>
           {comments?.length > 1 && <i>{comments.length}</i>}
         </button>
+      )}
+      {/*
+        The asterisk a production draft carries in the margin against every
+        line that changed. It is a button as well as a mark, because the
+        writer has to be able to say "not this one" — a diff cannot know
+        that a comma was a typo and not a revision.
+      */}
+      {revision && (
+        <button
+          className="row__revision"
+          style={{ color: revision.ink }}
+          onClick={() => onMark?.(element.id)}
+          tabIndex={-1}
+          title={`Changed in the ${revision.name} revision — click to unmark`}
+          aria-label={`Marked as changed in the ${revision.name} revision`}
+        >
+          *
+        </button>
+      )}
+      {/* Scenes are dragged by their heading, and only by this grip, so that
+          selecting the words of a slug line still selects them. */}
+      {element.type === 'scene_heading' && onSceneDragStart && (
+        <span
+          className="row__grip"
+          onMouseDown={(e) => onSceneDragStart(e, element.id)}
+          title="Drag to move this scene"
+          aria-hidden="true"
+        >
+          ⠿
+        </span>
       )}
       <span className="row__tag" aria-hidden="true">{cfg.short}</span>
     </div>

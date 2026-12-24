@@ -25,7 +25,11 @@
     "release": "node scripts/release.cjs",
     "desktop:build:mac": "npm run build && electron-builder --mac",
     "icon": "electron scripts/make-ico.cjs",
-    "test:formats": "node --import ./test/extensions.mjs test/formats.test.mjs"
+    "test:formats": "node --import ./test/extensions.mjs test/formats.test.mjs",
+    "test:dictation": "node --import ./test/extensions.mjs test/dictation.test.mjs",
+    "test:translate": "node --import ./test/extensions.mjs test/translate.test.mjs",
+    "test:selection": "node --import ./test/extensions.mjs test/selection.test.mjs",
+    "test:revisions": "node --import ./test/extensions.mjs test/revisions.test.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.111.0",
@@ -51,7 +55,7 @@
   "build": {
     "appId": "com.kirukals.app",
     "productName": "Kirukals",
-    "copyright": "Copyright © Kirukals",
+    "copyright": "Copyright Â© Kirukals",
     "directories": {
       "output": "release",
       "buildResources": "build"

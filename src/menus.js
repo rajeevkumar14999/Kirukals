@@ -22,6 +22,7 @@ export function buildMenus(ctx) {
     newDoc, printScript, togglePin,
     setCommentTick, setDualTick,
     onOpenProfile, onSignOut, onImport, onHelp,
+    toggleLock,
   } = ctx;
 
   return [
@@ -29,16 +30,16 @@ export function buildMenus(ctx) {
       label: 'File',
       items: [
         { label: 'New script', run: newDoc },
-        { label: 'Open portfolio…', keys: 'Ctrl+O', run: () => setDialog('portfolio') },
+        { label: 'Open portfolioâ€¦', keys: 'Ctrl+O', run: () => setDialog('portfolio') },
         { sep: true },
-        { label: 'Import…', run: onImport },
-        { label: 'Export…', run: () => setDialog('exportpick') },
+        { label: 'Importâ€¦', run: onImport },
+        { label: 'Exportâ€¦', run: () => setDialog('exportpick') },
         { label: 'Print / Save as PDF', keys: 'Ctrl+P', run: () => printScript(doc, prefs) },
         { sep: true },
-        { label: 'Title page…', run: () => setDialog('title') },
-        { label: 'Watermark…', run: () => setDialog('watermark') },
+        { label: 'Title pageâ€¦', run: () => setDialog('title') },
+        { label: 'Watermarkâ€¦', run: () => setDialog('watermark') },
         { sep: true },
-        { label: 'External backups…', run: () => setDialog('backups') },
+        { label: 'External backupsâ€¦', run: () => setDialog('backups') },
         ...(isDesktopApp()
           ? []
           : [{ label: 'Download for Windows', run: () => setDialog('download') }]),
@@ -51,8 +52,8 @@ export function buildMenus(ctx) {
         { label: 'Undo', keys: 'Ctrl+Z', disabled: !canUndo, run: undo },
         { label: 'Redo', keys: 'Ctrl+Shift+Z', disabled: !canRedo, run: redo },
         { sep: true },
-        { label: 'Find & replace…', keys: 'Ctrl+F', run: () => setDialog('find') },
-        { label: 'Rename character…', run: () => setDialog('rename') },
+        { label: 'Find & replaceâ€¦', keys: 'Ctrl+F', run: () => setDialog('find') },
+        { label: 'Rename characterâ€¦', run: () => setDialog('rename') },
         { sep: true },
         {
           label: 'Comment on this line',
@@ -68,11 +69,11 @@ export function buildMenus(ctx) {
             setPanelOpen(true);
           },
         },
-        { label: 'Line alternates…', keys: 'Ctrl+Alt+A', run: () => setDialog('alternates') },
+        { label: 'Line alternatesâ€¦', keys: 'Ctrl+Alt+A', run: () => setDialog('alternates') },
         {
           label: 'Delete this line',
           keys: 'Ctrl+Shift+K',
-          note: 'Press it in the page — deleted lines go to the Graveyard',
+          note: 'Press it in the page â€” deleted lines go to the Graveyard',
           disabled: true,
         },
       ],
@@ -99,7 +100,7 @@ export function buildMenus(ctx) {
           on: Boolean(active.element?.dual),
           run: () => setDualTick((n) => n + 1),
         },
-        { label: 'Tag this line…', keys: 'Ctrl+Alt+T', run: () => setDialog('tagger') },
+        { label: 'Tag this lineâ€¦', keys: 'Ctrl+Alt+T', run: () => setDialog('tagger') },
       ],
     },
 
@@ -148,14 +149,16 @@ export function buildMenus(ctx) {
     {
       label: 'Tools',
       items: [
-        { label: 'Analyse the script…', run: () => setDocView('analysis') },
-        { label: 'Check formatting…', run: () => setDialog('formatting') },
-        { label: 'Present progressive…', run: () => setDialog('progressive') },
-        { label: 'Shorten document…', run: () => setDialog('shorten') },
+        { label: 'Analyse the scriptâ€¦', run: () => setDocView('analysis') },
+        { label: 'Check formattingâ€¦', run: () => setDialog('formatting') },
+        { label: 'Present progressiveâ€¦', run: () => setDialog('progressive') },
+        { label: 'Shorten documentâ€¦', run: () => setDialog('shorten') },
         { label: 'Word count', run: () => setDialog('wordcount') },
         { sep: true },
-        { label: 'ReadAloud…', run: () => setDialog('readaloud') },
-        { label: 'Writing schedule…', run: () => setDialog('schedule') },
+        { label: 'Voice Studioâ€¦', keys: 'Ctrl+Alt+V', run: () => setDialog('voice') },
+        { label: 'AutoTranslateâ€¦', run: () => setDialog('translate') },
+        { label: 'ReadAloudâ€¦', run: () => setDialog('readaloud') },
+        { label: 'Writing scheduleâ€¦', run: () => setDialog('schedule') },
       ],
     },
 
@@ -167,6 +170,17 @@ export function buildMenus(ctx) {
         { label: 'Costumes', run: () => openSheet('costumes') },
         { label: 'Shot division', run: () => openSheet('shots') },
         { label: 'Shoot plan', run: () => openSheet('plan') },
+        { sep: true },
+        { sep: true },
+        {
+          label: 'Revisionsâ€¦',
+          run: () => setDialog('revisions'),
+          on: Boolean(doc.revisions?.marking),
+        },
+        {
+          label: doc.lock ? 'Unlock page numbers' : 'Lock page numbers',
+          run: () => toggleLock(!doc.lock),
+        },
         { sep: true },
         { label: 'Budget', run: () => openSheet('budget') },
         { label: 'Pitch deck', run: () => openSheet('deck') },
@@ -180,13 +194,13 @@ export function buildMenus(ctx) {
       label: 'Customize',
       items: [
         ...[
-          ['editing', 'Editing…'],
-          ['display', 'Display…'],
-          ['format', 'Format…'],
-          ['notifications', 'Notifications…'],
-          ['pdf', 'PDF…'],
-          ['page', 'Page…'],
-          ['misc', 'Misc…'],
+          ['editing', 'Editingâ€¦'],
+          ['display', 'Displayâ€¦'],
+          ['format', 'Formatâ€¦'],
+          ['notifications', 'Notificationsâ€¦'],
+          ['pdf', 'PDFâ€¦'],
+          ['page', 'Pageâ€¦'],
+          ['misc', 'Miscâ€¦'],
         ].map(([id, label]) => ({ label, run: () => openSettings(id) })),
         { sep: true },
         {
@@ -222,10 +236,10 @@ export function buildMenus(ctx) {
           ? []
           : [
               { label: 'Membership & payment', run: () => onOpenProfile('plan') },
-              { label: 'Change password…', run: () => setDialog('password') },
+              { label: 'Change passwordâ€¦', run: () => setDialog('password') },
             ]),
         ...(isDesktopApp()
-          ? [{ label: 'Check for updates…', run: () => onOpenProfile('update') }]
+          ? [{ label: 'Check for updatesâ€¦', run: () => onOpenProfile('update') }]
           : []),
         { sep: true },
         { label: session.guest ? 'Leave guest session' : 'Sign out', run: onSignOut },
