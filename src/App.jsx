@@ -133,8 +133,8 @@ export default function App() {
    * A session signed in against the copy on this device is not the real one,
    * so when the connection returns the app asks the server whether it still
    * recognises this browser. If it does, the session is swapped for the
-   * server's own and the sync runs; if it does not â€” the token has expired, or
-   * the app was reopened â€” nothing is disturbed and the work keeps saving
+   * server's own and the sync runs; if it does not — the token has expired, or
+   * the app was reopened — nothing is disturbed and the work keeps saving
    * where it is, until the next sign-in with a connection sends it up.
    */
   useEffect(() => {
@@ -173,7 +173,7 @@ export default function App() {
     setScope(next.uid);
     setSession(next);
     setView('editor');
-    // Ten free minutes, once per account â€” a later sign-in resumes the same
+    // Ten free minutes, once per account — a later sign-in resumes the same
     // clock rather than starting a new one.
     ensureTrial(next.uid);
   };
@@ -181,7 +181,7 @@ export default function App() {
   const leave = async ({ guestExpired = false } = {}) => {
     // The server session must go first. Clearing the local one while the
     // remote is still alive lets the restore below sign the person straight
-    // back in â€” which is why signing out used to take two attempts.
+    // back in — which is why signing out used to take two attempts.
     signingOut.current = true;
     endSession();
     if (hasServer()) {
@@ -192,7 +192,7 @@ export default function App() {
       }
     }
     // A guest has nowhere to sign back in to, so their drafts go with them.
-    // The trial clock deliberately survives sign-out â€” that is what makes the
+    // The trial clock deliberately survives sign-out — that is what makes the
     // ten minutes per account rather than per login.
     if (session?.guest) clearScope(session.uid);
     if (guestExpired) sessionStorage.setItem(GUEST_EXPIRED_FLAG, '1');
@@ -266,7 +266,7 @@ function ScriptApp({ session, onSignOut, onGuestExpired, onOpenAdmin, onOpenProf
   const [billingTick, setBillingTick] = useState(0);
   // Notifications live in storage, so poll rather than subscribe.
   const [unread, setUnread] = useState(() => unreadCount(session.uid));
-  // The prompt is captured at startup (see install.js) â€” read whatever is
+  // The prompt is captured at startup (see install.js) — read whatever is
   // already waiting, then follow it.
   const [canInstall, setCanInstall] = useState(() => Boolean(getInstallPrompt()));
   const [trialMs, setTrialMs] = useState(() => trialLeft(session.uid));
@@ -381,7 +381,7 @@ function ScriptApp({ session, onSignOut, onGuestExpired, onOpenAdmin, onOpenProf
 
   /**
    * The pad is locked once the trial is spent and the account is not paid up.
-   * A *pending* payment is not a paid account â€” the lock stays on until an
+   * A *pending* payment is not a paid account — the lock stays on until an
    * admin approves it, which is the whole point of verifying.
    */
   const locked = !exempt && trialMs <= 0 && !paid;
@@ -444,7 +444,7 @@ function ScriptApp({ session, onSignOut, onGuestExpired, onOpenAdmin, onOpenProf
    *
    * Every keystroke used to rebuild the scene list, the cast, the locations
    * and the shot breakdown before the letter appeared on the page. Deferring
-   * lets the letter land first and the panels catch up a beat later â€” and if
+   * lets the letter land first and the panels catch up a beat later — and if
    * the next key comes before they have finished, React abandons that work and
    * starts again, so a fast typist never pays for a list they are not looking
    * at.
@@ -650,7 +650,7 @@ function ScriptApp({ session, onSignOut, onGuestExpired, onOpenAdmin, onOpenProf
 
   // Closing with a save still in flight.
   //
-  // The save is written on the way out either way â€” that is free and it is the
+  // The save is written on the way out either way — that is free and it is the
   // work. The prompt on top of it is the setting's doing, and it is worth
   // having because the local write is only half the job: the copy in the cloud
   // needs the network, which a closing window does not wait for.
@@ -760,10 +760,10 @@ function ScriptApp({ session, onSignOut, onGuestExpired, onOpenAdmin, onOpenProf
       : []),
     { group: true, label: 'Script' },
     { id: 'm-new', label: 'New script', run: newDoc },
-    { id: 'm-title', label: 'Title pageâ€¦', run: () => setDialog('title') },
+    { id: 'm-title', label: 'Title page…', run: () => setDialog('title') },
     { id: 'm-portfolio', label: 'Open Portfolio', shortcut: 'Ctrl+O', keywords: 'scripts library', run: () => setDialog('portfolio') },
     { id: 'm-backups', label: 'Set External Backups', keywords: 'backup folder', run: () => setDialog('backups') },
-    { id: 'm-watermark', label: 'Watermarkâ€¦', run: () => setDialog('watermark') },
+    { id: 'm-watermark', label: 'Watermark…', run: () => setDialog('watermark') },
     {
       id: 'm-pins',
       label: pinned ? 'Unpin this line' : 'Pin this line',
@@ -834,10 +834,10 @@ function ScriptApp({ session, onSignOut, onGuestExpired, onOpenAdmin, onOpenProf
       run: () => setDialog('translate'),
     },
     { id: 'm-sched', label: 'Writing Schedule', keywords: 'goal pages', run: () => setDialog('schedule') },
-    { id: 'm-rename', label: 'Rename Characterâ€¦', run: () => setDialog('rename') },
-    { id: 'm-prog', label: 'Present Progressiveâ€¦', keywords: 'ing prose', run: () => setDialog('progressive') },
-    { id: 'm-short', label: 'Shorten Documentâ€¦', keywords: 'cut trim', run: () => setDialog('shorten') },
-    { id: 'm-fmt', label: 'Check Formattingâ€¦', keywords: 'lint errors', run: () => setDialog('formatting') },
+    { id: 'm-rename', label: 'Rename Character…', run: () => setDialog('rename') },
+    { id: 'm-prog', label: 'Present Progressive…', keywords: 'ing prose', run: () => setDialog('progressive') },
+    { id: 'm-short', label: 'Shorten Document…', keywords: 'cut trim', run: () => setDialog('shorten') },
+    { id: 'm-fmt', label: 'Check Formatting…', keywords: 'lint errors', run: () => setDialog('formatting') },
     { id: 'm-count', label: 'Word Count', keywords: 'words pages', run: () => setDialog('wordcount') },
 
     ...(isDesktopApp()
@@ -898,7 +898,7 @@ function ScriptApp({ session, onSignOut, onGuestExpired, onOpenAdmin, onOpenProf
 
   /* ---------------- editing operations ---------------- */
 
-  // Where the writing was left off â€” the line and the offset into it. Set by
+  // Where the writing was left off — the line and the offset into it. Set by
   // the editor as the caret moves; read by anything that puts text in without
   // the keyboard.
   const caret = useRef(null);
@@ -907,7 +907,7 @@ function ScriptApp({ session, onSignOut, onGuestExpired, onOpenAdmin, onOpenProf
    * Dictated words, at the caret.
    *
    * It goes through the same `update` every keystroke uses, so the script is
-   * autosaved, undoable and counted exactly as typing is â€” and no new script
+   * autosaved, undoable and counted exactly as typing is — and no new script
    * or scene is created, because none is needed: the words join the document
    * already open. Returns false when there is nowhere to put them, so the
    * dialog can say so instead of appearing to have worked.
@@ -931,7 +931,7 @@ function ScriptApp({ session, onSignOut, onGuestExpired, onOpenAdmin, onOpenProf
 
   /*
     Clearing marks must not itself be marked, or clearing would be
-    impossible â€” so it goes straight to the document, around the marking.
+    impossible — so it goes straight to the document, around the marking.
   */
   const clearRevisions = (colour) =>
     writeDoc((d) => {
@@ -1083,7 +1083,7 @@ function ScriptApp({ session, onSignOut, onGuestExpired, onOpenAdmin, onOpenProf
    * Where the caret is, told to two places.
    *
    * The screen needs it to know which line is active. The history needs it
-   * so that undoing can put the writer back where the change happened â€”
+   * so that undoing can put the writer back where the change happened —
    * without that, the text returns and the caret does not, which is the
    * half of undo people actually notice.
    */
@@ -1101,7 +1101,7 @@ function ScriptApp({ session, onSignOut, onGuestExpired, onOpenAdmin, onOpenProf
   /**
    * Closing a dialog gives the writing back the caret.
    *
-   * Every shortcut that opens something â€” find, word count, the tagger â€”
+   * Every shortcut that opens something — find, word count, the tagger —
    * takes focus away from the page. Handing it back is not a courtesy: a
    * writer who presses Escape and then types expects the letters to land
    * in the script, and without this they land nowhere.
@@ -1165,17 +1165,17 @@ function ScriptApp({ session, onSignOut, onGuestExpired, onOpenAdmin, onOpenProf
       {updateReady && prefs.notifyUpdates !== false && (
         <div className="notice notice--ok" role="status">
           <span>
-            A newer version of Kirukals is ready. Reload to use it â€” your open script is already
+            A newer version of Kirukals is ready. Reload to use it — your open script is already
             saved.
           </span>
           <button className="btn btn--primary" onClick={applyPendingUpdate}>Reload</button>
           <button
             className="notice__close"
             onClick={dismissUpdate}
-            aria-label="Dismiss â€” the update stays available in Menu"
+            aria-label="Dismiss — the update stays available in Menu"
             title="Later. It stays in Menu."
           >
-            âœ•
+            ✕
           </button>
         </div>
       )}
@@ -1183,7 +1183,7 @@ function ScriptApp({ session, onSignOut, onGuestExpired, onOpenAdmin, onOpenProf
       {notice && (
         <div className={`notice notice--${notice.kind}`} role="status">
           <span>{notice.text}</span>
-          <button className="notice__close" onClick={() => setNotice(null)} aria-label="Dismiss">âœ•</button>
+          <button className="notice__close" onClick={() => setNotice(null)} aria-label="Dismiss">✕</button>
         </div>
       )}
 
@@ -1288,7 +1288,7 @@ function ScriptApp({ session, onSignOut, onGuestExpired, onOpenAdmin, onOpenProf
               note={
                 docView === 'pad'
                   ? 'Only you see this. It is never printed, exported or counted in the page count.'
-                  : 'A document beside the script â€” never printed or exported.'
+                  : 'A document beside the script — never printed or exported.'
               }
               value={docView === 'pad' ? doc.pad || '' : openDocument?.body || ''}
               onChange={(body) => setDocumentBody(docView, body)}
