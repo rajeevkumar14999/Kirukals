@@ -114,11 +114,11 @@ function Item({ id, label, on, badge, onClick }) {
 export default function Dock({
   active, menuOpen, badges = {}, theme, onSelect, onMenu, onToggleTheme,
 }) {
-  // One lit frame at a time: the open menu, or the section behind it.
+  // One section is marked at a time: the open menu, or the one behind it.
   const lit = menuOpen ? 'menu' : active;
   const at = TOP.findIndex((t) => t.id === lit);
-  // With every panel shut the lamp goes out where it is, rather than
-  // winding the film back to the start.
+  // With every panel shut the mark fades where it is, rather than sliding
+  // back to the start.
   const [frame, setFrame] = useState(Math.max(at, 0));
   if (at >= 0 && at !== frame) setFrame(at);
 

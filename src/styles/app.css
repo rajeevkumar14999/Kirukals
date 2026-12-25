@@ -17,15 +17,15 @@
   --accent-ink: #1a1206;
   --danger: #e2585d;
   --radius: 8px;
-  /* The bars around the page. The same warm light as the sign-in stage falls
-     on them, and the rail's film perforations are cut from --perf. */
-  --bar: linear-gradient(100deg, #252119 0%, #191b20 26%, #14171d 100%);
-  --bar-side: linear-gradient(180deg, #1c1c1f 0%, #14171d 34%, #101318 100%);
-  --perf: rgb(255 255 255 / 0.13);
-  --lit: color-mix(in srgb, var(--accent) 15%, transparent);
-  --lit-line: color-mix(in srgb, var(--accent) 42%, transparent);
+  /* The bars around the page: flat and neutral, so the page is what you see.
+     The accent is kept for one thing, marking where you are. */
+  --bar: #181b20;
+  --bar-side: #181b20;
+  --bar-rail: #131519;
+  --lit: rgb(255 255 255 / 0.085);
+  --lit-line: rgb(255 255 255 / 0.2);
   --hover: rgb(255 255 255 / 0.055);
-  --dock-width: 82px;
+  --dock-width: 76px;
   --script-font: "Courier Prime", "Courier New", Courier, monospace;
   --ui-font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
 }
@@ -39,10 +39,12 @@ html[data-theme='light'] {
   --text-dim: #667084;
   --accent: #b57d10;
   --accent-ink: #fff8e8;
-  --bar: linear-gradient(100deg, #fbf1da 0%, #ffffff 30%, #ffffff 100%);
-  --bar-side: linear-gradient(180deg, #fffaf0 0%, #ffffff 34%, #fafbfc 100%);
-  --perf: #d9d5cb;
-  --hover: rgb(60 42 8 / 0.055);
+  --bar: #ffffff;
+  --bar-side: #ffffff;
+  --bar-rail: #f5f6f8;
+  --lit: rgb(20 28 45 / 0.08);
+  --lit-line: rgb(20 28 45 / 0.22);
+  --hover: rgb(20 28 45 / 0.045);
 }
 
 .icon {
@@ -82,16 +84,6 @@ body {
   border-bottom: 1px solid var(--line);
   flex: 0 0 auto;
 }
-/* Light catching the edge of the bar, brightest where the lamp is. */
-.topbar::after {
-  content: '';
-  position: absolute;
-  left: 0; right: 0; bottom: -1px;
-  height: 1px;
-  background: linear-gradient(90deg, var(--accent), transparent 46%);
-  opacity: 0.6;
-  pointer-events: none;
-}
 
 .topbar__left,
 .topbar__center,
@@ -124,7 +116,7 @@ body {
   white-space: nowrap;
 }
 .pagecount b { color: var(--text); }
-.pagecount i { color: var(--accent); font-style: normal; padding: 0 3px; }
+.pagecount i { color: var(--text-dim); font-style: normal; padding: 0 3px; }
 
 /* What the next line will be, and the microphone that writes into it: one
    control, because they answer one question. */
@@ -158,10 +150,10 @@ body {
   border: 0;
   border-left: 1px solid var(--line);
   border-radius: 0 7px 7px 0;
-  color: var(--accent);
+  color: var(--text-dim);
   cursor: pointer;
 }
-.slate__mic:hover { background: var(--lit); }
+.slate__mic:hover { background: var(--lit); color: var(--text); }
 
 /* Every control in the bars shows where the keyboard is, in the same way. */
 .topbar :is(button, select):focus-visible,
@@ -294,7 +286,6 @@ body {
   background: var(--accent);
   border: 0;
   border-radius: 50%;
-  box-shadow: 0 0 0 2px var(--bg-2), 0 0 0 3px var(--lit-line);
   color: var(--accent-ink);
   cursor: pointer;
   font-size: 12px;
@@ -685,12 +676,13 @@ body {
   font-family: var(--ui-font);
   font-size: 13px;
   line-height: 1;
-  opacity: 0.75;
+  opacity: 0.95;
   transition: opacity 0.12s, transform 0.12s;
 }
 .row__comment:hover { opacity: 1; transform: scale(1.12); }
-/* An empty line's bubble is only an invitation — it stays out of the way. */
-.row__comment--empty { opacity: 0.22; filter: grayscale(1); }
+/* An empty line's bubble is only an invitation, so it stays grey. The emoji is
+   nearly white, though, and has to be darkened to show on white paper at all. */
+.row__comment--empty { opacity: 0.6; filter: grayscale(1) brightness(0.72); }
 .row__comment i {
   font-style: normal;
   font-size: 9px;
@@ -998,7 +990,7 @@ kbd {
   white-space: nowrap;
 }
 .menubar__title:hover { background: var(--hover); }
-.menubar__title.is-open { background: var(--lit); color: var(--accent); }
+.menubar__title.is-open { background: var(--lit); }
 
 .menubar__list {
   position: absolute;

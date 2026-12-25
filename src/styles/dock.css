@@ -2,43 +2,38 @@
    The dock, its menu, the panels it drives, and the tool dialogs.
  * ------------------------------------------------------------------ */
 
-/* A strip of film: perforations down the outer edge, a frame for each section,
-   and the light behind the one you are in. */
+/* A shade behind the panel beside it, so the two read as separate things. */
 .dock {
   flex: 0 0 var(--dock-width);
   width: var(--dock-width);
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  padding: 10px 7px 10px 19px;
-  background:
-    linear-gradient(to bottom, transparent 7px, var(--perf) 7px 15px, transparent 15px)
-      6px calc(var(--frame, 0) * -60px) / 6px 20px repeat-y,
-    linear-gradient(90deg, rgb(0 0 0 / 0.16) 0 17px, transparent 17px),
-    var(--bar-side);
+  padding: 10px 7px;
+  background: var(--bar-rail);
   border-right: 1px solid var(--line);
   overflow: hidden auto;
 }
-html[data-theme='light'] .dock {
-  background:
-    linear-gradient(to bottom, transparent 7px, var(--perf) 7px 15px, transparent 15px)
-      6px calc(var(--frame, 0) * -60px) / 6px 20px repeat-y,
-    linear-gradient(90deg, #f4efe4 0 17px, transparent 17px),
-    var(--bar-side);
-}
 .dock__group { position: relative; display: flex; flex-direction: column; gap: 4px; }
 
-/* The light behind the current frame. One element that travels, sized to one
-   frame of the group: its height less the gaps, shared between them. */
+/* The mark on the current section. One element that travels, sized to one item
+   of the group: its height less the gaps, shared between them. */
 .dock__lamp {
   position: absolute;
   top: 0; left: 0; right: 0;
   height: calc((100% - (var(--frames) - 1) * 4px) / var(--frames));
   transform: translateY(calc(var(--frame) * (100% + 4px)));
   background: var(--lit);
-  border: 1px solid var(--lit-line);
   border-radius: 7px;
   pointer-events: none;
+}
+.dock__lamp::before {
+  content: '';
+  position: absolute;
+  left: -7px; top: 12px; bottom: 12px;
+  width: 3px;
+  background: var(--accent);
+  border-radius: 0 3px 3px 0;
 }
 .dock__lamp.is-out { opacity: 0; }
 
@@ -67,7 +62,7 @@ html[data-theme='light'] .dock {
 }
 .dock__item i { font-style: normal; font-size: 10.5px; line-height: 1.1; }
 .dock__item:hover { color: var(--text); background: var(--hover); }
-.dock__item.is-active { background: none; color: var(--accent); }
+.dock__item.is-active { background: none; color: var(--text); }
 
 .dock__badge {
   position: absolute;

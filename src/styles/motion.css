@@ -5,16 +5,13 @@
    typed appears the instant the key goes down. Each piece runs once, in
    answer to something the writer did, and nothing waits for it.
 
-   The one idea worth noticing is the rail. It is a strip of film, so going
-   to another section winds the film on, and the lamp settles on the new
-   frame.
+   In the rail, the mark slides to whichever section you go to.
  * ------------------------------------------------------------------ */
 
 .app { --ease: cubic-bezier(0.2, 0.8, 0.2, 1); }
 
 /* ------------------------------ the rail ------------------------------ */
 
-.dock { transition: background-position 0.42s var(--ease); }
 .dock__lamp { transition: transform 0.34s var(--ease), opacity 0.2s; }
 .dock__item svg { transition: transform 0.18s var(--ease); }
 .dock__item:hover svg { transform: translateY(-1px); }
@@ -54,10 +51,6 @@
 
 /* ------------------------------ the top bar --------------------------- */
 
-/* The lamp comes on as the editor opens. */
-.topbar::after { transform-origin: left; animation: light-up 0.9s var(--ease) backwards; }
-@keyframes light-up { from { opacity: 0; transform: scaleX(0); } }
-
 /* One ring from the dot each time the script is written down. */
 .topbar__saved.is-saved::before { animation: saved 0.7s ease-out; }
 @keyframes saved {
@@ -89,8 +82,8 @@
 /* Anyone who has asked their computer to keep still gets the same app,
    without the movement. */
 @media (prefers-reduced-motion: reduce) {
-  .dock, .dock__lamp, .dock__item svg, .dock__clap, .dock__icon, .dock__badge,
-  .sidebar__head h2, .sidebar__body > *, .menupanel, .topbar::after,
+  .dock__lamp, .dock__item svg, .dock__clap, .dock__icon, .dock__badge,
+  .sidebar__head h2, .sidebar__body > *, .menupanel,
   .topbar__saved.is-saved::before, .slate__mic svg, .avatar,
   .menubar__list, .menu__list, .modal-backdrop, .modal, .notice, .helpdesk {
     animation: none !important;
