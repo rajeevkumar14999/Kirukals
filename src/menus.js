@@ -22,6 +22,7 @@ export function buildMenus(ctx) {
     newDoc, printScript, togglePin,
     setCommentTick, setDualTick,
     onOpenProfile, onSignOut, onImport, onHelp,
+    toggleLock, notepadOpen, toggleNotepad,
   } = ctx;
 
   return [
@@ -121,6 +122,7 @@ export function buildMenus(ctx) {
           },
         })),
         { sep: true },
+        { label: 'Notepad', keys: 'Ctrl+Alt+N', on: notepadOpen, run: toggleNotepad },
         { label: 'Hide the panel', on: !panelOpen, run: () => setPanelOpen((o) => !o) },
         {
           label: 'Focus mode',
@@ -154,6 +156,7 @@ export function buildMenus(ctx) {
         { label: 'Shorten document…', run: () => setDialog('shorten') },
         { label: 'Word count', run: () => setDialog('wordcount') },
         { sep: true },
+        { label: 'AutoTranslate…', run: () => setDialog('translate') },
         { label: 'ReadAloud…', run: () => setDialog('readaloud') },
         { label: 'Writing schedule…', run: () => setDialog('schedule') },
       ],
@@ -167,6 +170,16 @@ export function buildMenus(ctx) {
         { label: 'Costumes', run: () => openSheet('costumes') },
         { label: 'Shot division', run: () => openSheet('shots') },
         { label: 'Shoot plan', run: () => openSheet('plan') },
+        { sep: true },
+        {
+          label: 'Revisions…',
+          run: () => setDialog('revisions'),
+          on: Boolean(doc.revisions?.marking),
+        },
+        {
+          label: doc.lock ? 'Unlock page numbers' : 'Lock page numbers',
+          run: () => toggleLock(!doc.lock),
+        },
         { sep: true },
         { label: 'Budget', run: () => openSheet('budget') },
         { label: 'Pitch deck', run: () => openSheet('deck') },
@@ -221,7 +234,6 @@ export function buildMenus(ctx) {
         ...(session.guest
           ? []
           : [
-              { label: 'Membership & payment', run: () => onOpenProfile('plan') },
               { label: 'Change password…', run: () => setDialog('password') },
             ]),
         ...(isDesktopApp()

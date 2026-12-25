@@ -1,8 +1,8 @@
-const { app, BrowserWindow, shell, Menu, ipcMain } = require('electron');
+const { app, BrowserWindow, shell, Menu, ipcMain, dialog } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs');
 const { autoUpdater } = require('electron-updater');
-const { signInWithGoogle } = require('./google-auth.cjs');
+const { setUpMenus } = require('./menu.cjs');
 
 /**
  * Kirukals as a desktop application.
@@ -24,55 +24,7 @@ const STATE = path.join(app.getPath('userData'), 'window.json');
  * beside it. Point this at wherever the site is served from — the same origin
  * that offers the download in the first place — or override it at build time.
  */
-const UPDATE_URL = process.env.KIRUKALS_UPDATE_URL || 'http://localhost:4173/downloads/';
-
-/**
- * Signing in with Google, from an app that has no web address.
- *
- * The page inside this window is loaded from disk, so there is no origin for
- * Google to redirect back to. The way round it is the way every desktop app
- * does it: send the person to their real browser, and register a URL scheme
- * that Windows will hand back to us when the browser is finished.
- */
-const SCHEME = 'kirukals';
-
-/**
- * The desktop OAuth client, written in at build time by
- * scripts/google-config.cjs. A desktop client's secret is not confidential —
- * Google says as much, and PKCE is what actually protects the exchange — but
- * it is generated rather than committed all the same.
- */
-let GOOGLE_CLIENT_ID = '';
-let GOOGLE_CLIENT_SECRET = '';
-try {
-  ({ clientId: GOOGLE_CLIENT_ID, clientSecret: GOOGLE_CLIENT_SECRET } = require('./google-config.cjs'));
-} catch {
-  /* never generated: the app runs, and simply does not offer Google */
-}
-let pendingDeepLink = null;
-
-if (isDev) {
-  // In development the executable is Electron itself, so Windows needs to be
-  // told which script to run when the scheme is opened.
-  app.setAsDefaultProtocolClient(SCHEME, process.execPath, [path.resolve(process.argv[1] || '.')]);
-} else {
-  app.setAsDefaultProtocolClient(SCHEME);
-}
-
-const deepLinkFrom = (argv) => argv.find((arg) => arg.startsWith(`${SCHEME}://`)) || null;
-
-function deliverDeepLink(url) {
-  if (!url) return;
-  const [win] = BrowserWindow.getAllWindows();
-  if (win && !win.isDestroyed()) {
-    if (win.isMinimized()) win.restore();
-    win.focus();
-    win.webContents.send('deeplink', url);
-  } else {
-    // The window is not up yet; hold it until the renderer asks.
-    pendingDeepLink = url;
-  }
-}
+const UPDATE_URL = process.env.KIRUKALS_UPDATE_URL || 'https://kirukals.in/downloads/';
 
 autoUpdater.autoDownload = false;      // ask first; a writer's connection may be metered
 autoUpdater.autoInstallOnAppQuit = true;
@@ -126,8 +78,8 @@ const SPLASH_HOLD_MS = 5000;
 
 function createSplash() {
   splash = new BrowserWindow({
-    width: 460,
-    height: 300,
+    width: 720,
+    height: 420,
     frame: false,
     resizable: false,
     movable: false,
@@ -139,13 +91,10 @@ function createSplash() {
     webPreferences: { nodeIntegration: false, contextIsolation: true },
   });
 
-  splash.loadFile(path.join(__dirname, 'splash.html'));
-  splash.once('ready-to-show', () => {
-    splash.show();
-    splash.webContents.executeJavaScript(
-      `window.postMessage({ version: ${JSON.stringify(app.getVersion())} }, '*')`,
-    ).catch(() => {});
+  splash.loadFile(path.join(__dirname, 'splash.html'), {
+    query: { v: app.getVersion() },
   });
+  splash.once('ready-to-show', () => splash?.show());
 
   return splash;
 }
@@ -153,6 +102,52 @@ function createSplash() {
 function closeSplash() {
   if (splash && !splash.isDestroyed()) splash.close();
   splash = null;
+}
+
+function guardWindow(win) {
+  let letGo = false;
+  win.on('close', (event) => {
+    if (letGo) return;
+    event.preventDefault();
+    (async () => {
+      let dirty = false;
+      try {
+        dirty = await win.webContents.executeJavaScript(
+          'typeof window.__kirukalsUnsaved === "function" ? window.__kirukalsUnsaved() : false',
+        );
+      } catch {
+        // A page that cannot answer is not a reason to trap someone in it.
+        dirty = false;
+      }
+
+      if (dirty) {
+        const { response } = await dialog.showMessageBox(win, {
+          type: 'warning',
+          buttons: ['Save and close', "Don't save", 'Cancel'],
+          defaultId: 0,
+          cancelId: 2,
+          noLink: true,
+          message: 'Save your script before closing?',
+          detail: 'This script has changes that have not been written yet.',
+        });
+        if (response === 2) return; // stay open
+        if (response === 0) {
+          try {
+            await win.webContents.executeJavaScript(
+              'typeof window.__kirukalsSave === "function" ? window.__kirukalsSave() : false',
+            );
+            // Give the write a moment to reach the disk before the page dies.
+            await new Promise((r) => setTimeout(r, 250));
+          } catch {
+            /* if it cannot be saved, closing anyway is what they chose */
+          }
+        }
+      }
+
+      letGo = true;
+      win.close();
+    })();
+  });
 }
 
 function createWindow() {
@@ -181,6 +176,17 @@ function createWindow() {
       // it keeps the app from being casually opened up and edited in place.
       devTools: isDev,
     },
+  });
+
+  /**
+   * What the page inside is allowed to ask the machine for.
+   *
+   * Nothing but the notepad filling the screen. The microphone, the camera, the location, notifications: no part
+   * of this app has any use for them, and a window that grants what it is
+   * asked is how an app ends up with a permission nobody chose to give it.
+   */
+  win.webContents.session.setPermissionRequestHandler((_contents, permission, done) => {
+    done(permission === 'fullscreen');
   });
 
   // Deliberately not maximised yet: maximize() makes a hidden window visible,
@@ -246,6 +252,11 @@ function createWindow() {
     win.loadFile(path.join(__dirname, '..', 'dist', 'index.html'));
   }
 
+  // Ask before closing on unwritten work. Attached for both dev and the
+  // packaged app -- it lived inside the else above, so it was never on in
+  // development and could not be tried there.
+  guardWindow(win);
+
   return win;
 }
 
@@ -254,60 +265,119 @@ function createWindow() {
 if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
-  // Windows delivers the callback by launching the app again with the URL in
-  // its arguments; the running copy is the one that should receive it.
-  app.on('second-instance', (_event, argv) => {
+  // Opening the app twice brings the running copy forward instead.
+  app.on('second-instance', () => {
     const [win] = BrowserWindow.getAllWindows();
     if (win) {
       if (win.isMinimized()) win.restore();
       win.focus();
     }
-    deliverDeepLink(deepLinkFrom(argv));
-  });
-
-  // macOS, and Windows when the app was cold-started by the callback.
-  app.on('open-url', (event, url) => {
-    event.preventDefault();
-    deliverDeepLink(url);
   });
 
   // The renderer asks; the main process does. Nothing updates behind anyone's
   // back — a download starts only when someone presses the button.
   ipcMain.handle('app:version', () => app.getVersion());
 
-  // Open the sign-in page in the person's real browser, where they are
-  // probably already signed in to Google.
-  ipcMain.handle('auth:open', (_event, url) => {
-    if (typeof url === 'string' && url.startsWith('https://')) shell.openExternal(url);
-    return true;
-  });
+  /**
+   * Closing the window on unwritten work.
+   *
+   * The app autosaves, so nearly every close has nothing to lose and goes
+   * straight through — a dialog that appears when there is nothing to save
+   * only teaches people to dismiss it unread, and then the one that mattered
+   * gets dismissed too. When there genuinely is unwritten work the writer is
+   * given the three answers this question always has: save and go, discard and
+   * go, or stay. Cancel is the default, because a window closed by accident
+   * should cost nothing.
+   */
 
-  // The whole Google sign-in, run from here: the renderer gets a token to
-  // trade, and never touches the browser or the loopback listener itself.
-  ipcMain.handle('auth:google', async (event) => {
+  /**
+   * Exporting, the way a desktop application does it.
+   *
+   * On the web an export is a blob and a hidden link, and the browser drops
+   * the file into Downloads. In a packaged app that same trick fails silently
+   * — there is no browser to catch the click — which is why export appeared to
+   * do nothing. So the desktop asks the operating system for a save dialog,
+   * the writer picks the folder and the name, and the file is written by the
+   * main process. That is what Final Draft does, and it is what people expect:
+   * they choose where their script goes.
+   */
+  ipcMain.handle('export:save', async (event, { filename, text, kind }) => {
+    const owner = BrowserWindow.fromWebContents(event.sender);
+    const ext = String(filename || '').split('.').pop().toLowerCase();
+    const names = {
+      fountain: 'Fountain screenplay',
+      fdx: 'Final Draft document',
+      txt: 'Plain text',
+      json: 'Kirukals backup',
+      pdf: 'PDF document',
+    };
+    const filters = [
+      { name: names[ext] || names[kind] || 'File', extensions: [ext || 'txt'] },
+      { name: 'All files', extensions: ['*'] },
+    ];
+
+    const { canceled, filePath } = await dialog.showSaveDialog(owner, {
+      title: 'Export script',
+      defaultPath: path.join(app.getPath('documents'), filename),
+      filters,
+      // Losing a draft to a mistyped name that matched an old file is the kind
+      // of thing a writer never forgives, so the overwrite warning stays.
+      properties: ['createDirectory', 'showOverwriteConfirmation'],
+    });
+
+    if (canceled || !filePath) return { ok: false, canceled: true };
+
     try {
-      return {
-        ok: true,
-        ...(await signInWithGoogle({
-          clientId: process.env.KIRUKALS_GOOGLE_CLIENT_ID || GOOGLE_CLIENT_ID,
-          clientSecret: process.env.KIRUKALS_GOOGLE_CLIENT_SECRET || GOOGLE_CLIENT_SECRET,
-          // The window that asked. Taken from the request rather than a
-          // variable held somewhere, so the card belongs to whichever window
-          // the person is actually sitting at.
-          parentWindow: BrowserWindow.fromWebContents(event.sender),
-        })),
-      };
+      // Base64 is how binary (a PDF) survives the trip across IPC; text comes
+      // through as itself so a script is never mangled by an encoding round.
+      const data = typeof text === 'string' ? Buffer.from(text, 'utf8') : Buffer.from(text.base64, 'base64');
+      fs.writeFileSync(filePath, data);
+      return { ok: true, path: filePath };
     } catch (err) {
-      return { ok: false, message: String(err?.message || err) };
+      return { ok: false, error: err.message };
     }
   });
 
-  // A callback that arrived before the window was listening.
-  ipcMain.handle('auth:pending', () => {
-    const url = pendingDeepLink;
-    pendingDeepLink = null;
-    return url;
+  /**
+   * A PDF, as a file rather than a trip through the printer.
+   *
+   * Exporting a PDF used to mean opening the print dialog and asking the
+   * writer to find "Save as PDF" in a printer list and set the margins to
+   * None. That is a lot to ask for the format a script is most often sent in.
+   * The page is rendered offscreen here and printed straight to a file, so
+   * export gives back a PDF the same way it gives back a Fountain file.
+   */
+  ipcMain.handle('export:pdf', async (event, { html, paper }) => {
+    const sheet = new BrowserWindow({
+      show: false,
+      webPreferences: { offscreen: true, javascript: false },
+    });
+    try {
+      await sheet.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(html));
+      // Fonts and page breaks need a moment to settle, or the first sheet
+      // comes out measured in whatever was on screen a frame earlier.
+      await new Promise((r) => setTimeout(r, 400));
+      const pdf = await sheet.webContents.printToPDF({
+        pageSize: paper === 'a4' ? 'A4' : 'Letter',
+        // The margins are already in the page itself — the 1.5in binding edge
+        // a script is required to have. Letting the printer add its own on top
+        // would push every line half an inch inwards.
+        margins: { marginType: 'none' },
+        printBackground: true,
+      });
+      return { ok: true, base64: pdf.toString('base64') };
+    } catch (err) {
+      return { ok: false, error: err.message };
+    } finally {
+      sheet.destroy();
+    }
   });
+
+  // "Show me where it went" — the file, selected, in Explorer or Finder.
+  ipcMain.handle('export:reveal', (_event, filePath) => {
+    shell.showItemInFolder(filePath);
+  });
+
   ipcMain.handle('update:check', async () => {
     if (isDev) return { state: 'dev' };
     try {
@@ -333,8 +403,8 @@ if (!app.requestSingleInstanceLock()) {
   });
 
   app.whenReady().then(() => {
-    // The menu bar is hidden; the app has its own. Keep the accelerators that
-    // a window needs — copy, paste, print, quit — and nothing else.
+    // The menu bar is hidden until Alt is pressed. This is what it holds until
+    // the editor opens and sends its own menus; see menu.cjs.
     Menu.setApplicationMenu(
       Menu.buildFromTemplate([
         {
@@ -357,10 +427,10 @@ if (!app.requestSingleInstanceLock()) {
       ]),
     );
 
+    setUpMenus();
+
     createSplash();
     createWindow();
-    // Started by the callback itself: hold the URL for the renderer.
-    pendingDeepLink = deepLinkFrom(process.argv) || pendingDeepLink;
 
     app.on('activate', () => {
       if (BrowserWindow.getAllWindows().length === 0) createWindow();

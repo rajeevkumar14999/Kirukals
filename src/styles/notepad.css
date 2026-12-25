@@ -1,0 +1,159 @@
+/* The notepad: a small window of its own, over the script. */
+
+.notepad {
+  position: fixed;
+  z-index: 70;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--bg-2);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  box-shadow: 0 18px 50px rgb(0 0 0 / 0.45);
+  color: var(--text);
+  font-family: var(--ui-font);
+  font-size: 12px;
+}
+.notepad button {
+  padding: 4px 7px;
+  background: none;
+  border: 0;
+  border-radius: 5px;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+  white-space: nowrap;
+}
+.notepad button:hover:not(:disabled) { background: var(--hover); }
+.notepad button:disabled { opacity: 0.45; cursor: default; }
+.notepad button[aria-pressed='true'] { background: var(--lit); }
+
+.notepad__bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 6px 6px 12px;
+  cursor: move;
+  touch-action: none;
+  user-select: none;
+}
+.notepad__bar b { font-size: 13px; }
+.notepad__bar span {
+  flex: 1;
+  overflow: hidden;
+  color: var(--text-dim);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.notepad--full {
+  inset: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  border: 0;
+  border-radius: 0;
+}
+.notepad--full .notepad__bar { cursor: default; }
+.notepad--full .notepad__corner { display: none; }
+/* A line of notes the width of a monitor is hard to read. */
+.notepad--full .notepad__text { padding: 28px max(28px, calc(50% - 460px)); }
+
+.notepad__tabs {
+  display: flex;
+  flex: none;
+  gap: 2px;
+  padding: 0 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.notepad__tab {
+  display: flex;
+  flex: none;
+  align-items: center;
+  border-radius: 6px 6px 0 0;
+  color: var(--text-dim);
+}
+.notepad__tab.is-on { background: var(--bg-3); box-shadow: inset 0 2px var(--accent); color: var(--text); }
+.notepad__tab > button:first-child { max-width: 150px; overflow: hidden; text-overflow: ellipsis; padding: 6px 9px; }
+.notepad__tab input {
+  width: 110px;
+  margin: 2px 4px;
+  padding: 3px 5px;
+  background: var(--bg);
+  border: 1px solid var(--accent);
+  border-radius: 4px;
+  color: inherit;
+  font: inherit;
+}
+.notepad__ask {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 8px 7px 12px;
+  background: var(--bg-3);
+}
+.notepad__ask span { flex: 1; }
+.notepad__ask button:first-of-type { color: var(--danger); font-weight: 600; }
+
+.notepad__tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  padding: 5px 6px;
+  background: var(--bg-3);
+  border-bottom: 1px solid var(--line);
+}
+.notepad__size { margin-left: auto; white-space: nowrap; }
+
+.notepad__find {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px;
+  border-bottom: 1px solid var(--line);
+}
+.notepad__find input {
+  flex: 1;
+  min-width: 0;
+  padding: 5px 8px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  color: inherit;
+  font: inherit;
+}
+.notepad__find span { color: var(--danger); white-space: nowrap; }
+
+.notepad__text {
+  flex: 1;
+  min-height: 0;
+  padding: 12px 14px;
+  background: var(--paper);
+  border: 0;
+  color: var(--ink);
+  font-family: Consolas, "Lucida Console", Menlo, monospace;
+  line-height: 1.45;
+  resize: none;
+}
+.notepad__text:focus { outline: none; }
+
+.notepad__foot {
+  position: relative;
+  display: flex;
+  gap: 16px;
+  padding: 5px 24px 5px 12px;
+  border-top: 1px solid var(--line);
+  color: var(--text-dim);
+  font-size: 11px;
+  white-space: nowrap;
+}
+.notepad__corner {
+  position: absolute;
+  right: 0; bottom: 0;
+  width: 18px; height: 18px;
+  background: linear-gradient(135deg, transparent 55%, var(--text-dim) 55% 62%, transparent 62% 74%, var(--text-dim) 74% 81%, transparent 81%);
+  cursor: nwse-resize;
+  touch-action: none;
+}
+
+.bell.is-on { border-color: var(--accent); color: var(--text); }

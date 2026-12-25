@@ -4,23 +4,20 @@ const { contextBridge, ipcRenderer } = require('electron');
  * The only bridge between the page and the machine.
  *
  * The app is trusted, but it still gets no general access to Node — just the
- * four things updating needs, each a named call rather than an open door.
+ * things listed here, each a named call rather than an open door.
  */
 contextBridge.exposeInMainWorld('kirukals', {
   desktop: true,
   version: () => ipcRenderer.invoke('app:version'),
 
-  /** Signing in through the system browser, and the callback coming back. */
-  auth: {
-    /** Sign in with Google and hand back a token to trade for a session. */
-    google: () => ipcRenderer.invoke('auth:google'),
-    open: (url) => ipcRenderer.invoke('auth:open', url),
-    pending: () => ipcRenderer.invoke('auth:pending'),
-    onCallback: (fn) => {
-      const relay = (_event, url) => fn(url);
-      ipcRenderer.on('deeplink', relay);
-      return () => ipcRenderer.removeListener('deeplink', relay);
-    },
+  /** The app's own menus, for the window's menu. See menu.cjs. */
+  menu: { set: (menus) => ipcRenderer.send('menu:set', menus) },
+
+  /** Saving a script out, through a real save dialog. */
+  files: {
+    save: (filename, text, kind) => ipcRenderer.invoke('export:save', { filename, text, kind }),
+    reveal: (filePath) => ipcRenderer.invoke('export:reveal', filePath),
+    pdf: (html, paper) => ipcRenderer.invoke('export:pdf', { html, paper }),
   },
 
   update: {

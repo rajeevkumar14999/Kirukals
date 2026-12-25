@@ -10,6 +10,7 @@
  * When the server arrives, `answer()` can fall back to a model for questions
  * that score badly here — the shape of the reply is already the same.
  */
+import { FREE } from '../billing/free';
 
 export const TOPICS = [
   /* ------------------------------ writing ------------------------------ */
@@ -19,6 +20,21 @@ export const TOPICS = [
     keywords: ['element', 'type', 'dialogue', 'action', 'character', 'scene heading', 'slug', 'parenthetical', 'transition', 'format'],
     a: 'Every line has a type, and the type decides its indent and case.\n\nPress **Tab** to move to the next type, **Enter** at the end of a line to advance the way a script does (a character cue is followed by dialogue), or pick from the dropdown in the top bar.',
     keys: ['Ctrl+1 Scene heading', 'Ctrl+2 Action', 'Ctrl+3 Character', 'Ctrl+4 Parenthetical', 'Ctrl+5 Dialogue', 'Ctrl+6 Transition'],
+  },
+  {
+    id: 'notepad',
+    q: 'Is there a notepad?',
+    keywords: ['notepad', 'note pad', 'notes', 'private pad', 'jot', 'txt'],
+    a: 'Yes. Press the notepad button at the top right. It floats over the script, so you can move it, size it and write while reading the page. Press **+** for another note, double-click a tab to rename it, and use the corner button for full screen (Esc leaves). Each note has its own undo, and it can open and save text files.\n\nThe notes are saved with the script. They are the same ones listed in the Project panel, and are never printed or exported with the script.',
+    keys: ['Ctrl+Alt+N notepad', 'Ctrl+F find in the notes', 'F5 time and date'],
+    where: 'Top bar',
+  },
+  {
+    id: 'highlight',
+    q: 'How do I highlight text?',
+    keywords: ['highlight', 'highlighter', 'colour', 'color', 'mark', 'right click'],
+    a: 'Select the words, right-click them and pick a colour. **Remove highlight** in the same menu takes it off.\n\nHighlights are for you: they stay with the words as you edit, and are left out of print, PDF, Fountain and Final Draft.',
+    where: 'Right-click on the page',
   },
   {
     id: 'emphasis',
@@ -86,7 +102,7 @@ export const TOPICS = [
     id: 'import',
     q: 'How do I open a script from another app?',
     keywords: ['import', 'open fdx', 'wdz', 'fdr', 'celtx', 'existing script', 'load'],
-    a: 'Project panel → Import. It reads .fdx, .fdr, .fountain, .txt and zipped bundles such as .wdz, keeping element types and emphasis.',
+    a: 'Project panel → Import. It reads Final Draft (.fdx, .fdr), WriterDuet (.wdz), Celtx, .fountain and .txt, keeping element types and emphasis.',
     where: 'Dock → Project → Import',
   },
   {
@@ -156,10 +172,18 @@ export const TOPICS = [
     where: 'Menu → Download for Windows',
   },
   {
+    id: 'tabs',
+    q: 'Can I have several projects open at once?',
+    keywords: ['tab', 'tabs', 'multiple', 'several', 'projects', 'switch', 'open'],
+    a: 'Yes. Each open project has a tab under the top bar. Click one to switch, or press **+** to open or create another. In the desktop app, **Ctrl+Tab** goes to the next one.\n\nA project is saved before you leave it, and it comes back with the same place on the page and its own undo history. Closing a tab deletes nothing: the script stays in your Portfolio.',
+    keys: ['Ctrl+Tab'],
+    where: 'Under the top bar',
+  },
+  {
     id: 'offline',
     q: 'Does it work offline?',
     keywords: ['offline', 'internet', 'install', 'desktop', 'app', 'pwa', 'no connection'],
-    a: 'Yes. Everything except Google sign-in and opening a map works with no connection at all.\n\nTo install it as a desktop app, use the browser menu → **Apps → Install this site as an app**. It then opens in its own window and keeps working on a train.',
+    a: 'Yes. Everything except opening a map, checking for updates, and translation through an online service works with no connection at all.\n\nTo install it as a desktop app, use the browser menu → **Apps → Install this site as an app**. It then opens in its own window and keeps working on a train.',
   },
   {
     id: 'update',
@@ -184,14 +208,18 @@ export const TOPICS = [
     id: 'plans',
     q: 'What does it cost?',
     keywords: ['price', 'pricing', 'cost', 'costs', 'how much', 'much', 'charge', 'fee', 'money', 'pay', 'payment', 'upi', 'subscription', 'subscribe', 'plan', '99', '499', 'upgrade'],
-    a: '**Kirukals Pro — ₹99 a month** for the writing: unlimited scripts and every export format.\n\n**Kirukals Production — ₹499 a month** for the preproduction sheets: locations, casting, shot division, shoot plans, budget and pitch deck.\n\nPay by UPI in your profile. An admin confirms the payment against the bank record, and the plan starts then.',
-    where: 'Profile → Membership',
+    a: FREE
+      ? 'Nothing. Kirukals is free — every feature, unlimited scripts, every export format and the whole preproduction suite.'
+      : '**Kirukals Pro — ₹99 a month** for the writing: unlimited scripts and every export format.\n\n**Kirukals Production — ₹499 a month** for the preproduction sheets: locations, casting, shot division, shoot plans, budget and pitch deck.\n\nPay by UPI in your profile. An admin confirms the payment against the bank record, and the plan starts then.',
+    where: FREE ? undefined : 'Profile → Membership',
   },
   {
     id: 'trial',
     q: 'How long is the free trial?',
     keywords: ['trial', 'free', 'ten minutes', 'guest', 'expired'],
-    a: 'Ten minutes of writing per account, counted only while the tab is open. A guest session also gets ten minutes, but its drafts are erased when the time is up — create an account if you want to keep what you write.',
+    a: FREE
+      ? 'There is no trial and no time limit — Kirukals is free. A guest session keeps its drafts only until you leave it; create an account to keep what you write.'
+      : 'Ten minutes of writing per account, counted only while the tab is open. A guest session also gets ten minutes, but its drafts are erased when the time is up — create an account if you want to keep what you write.',
   },
   {
     id: 'community',

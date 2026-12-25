@@ -19,6 +19,7 @@ export const DEFAULTS = {
   zoom: 1,
   focusMode: false,
   commentMarks: true,
+  highlightByType: true, // a colour for each kind of line, or one for all
 
   // Format
   contd: false,

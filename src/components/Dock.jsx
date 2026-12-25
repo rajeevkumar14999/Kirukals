@@ -1,4 +1,6 @@
+import { useState } from 'react';
 import '../styles/dock.css';
+import '../styles/motion.css';
 
 /**
  * The rail down the left edge.
@@ -34,8 +36,7 @@ const ICONS = {
   preproduction: (
     <svg viewBox="0 0 24 24" aria-hidden="true">
       <path d="M3 8h18v12H3z" />
-      <path d="M3 8l1.6-3.6 16-1.4L21 8" />
-      <path d="M8.4 4.1L10 8M13.4 3.8L15 7.7" />
+      <path className="dock__clap" d="M3 8l1.6-3.6 16-1.4L21 8M8.4 4.1L10 8M13.4 3.8L15 7.7" />
     </svg>
   ),
   tools: (
@@ -103,7 +104,7 @@ function Item({ id, label, on, badge, onClick }) {
       title={label}
       aria-pressed={Boolean(on)}
     >
-      {ICONS[id]}
+      <span className="dock__icon" key={id}>{ICONS[id]}</span>
       <i>{label}</i>
       {badge > 0 && <b className="dock__badge">{badge > 9 ? '9+' : badge}</b>}
     </button>
@@ -113,16 +114,25 @@ function Item({ id, label, on, badge, onClick }) {
 export default function Dock({
   active, menuOpen, badges = {}, theme, onSelect, onMenu, onToggleTheme,
 }) {
+  // One section is marked at a time: the open menu, or the one behind it.
+  const lit = menuOpen ? 'menu' : active;
+  const at = TOP.findIndex((t) => t.id === lit);
+  // With every panel shut the mark fades where it is, rather than sliding
+  // back to the start.
+  const [frame, setFrame] = useState(Math.max(at, 0));
+  if (at >= 0 && at !== frame) setFrame(at);
+
   return (
-    <nav className="dock" aria-label="Sections">
+    <nav className="dock" aria-label="Sections" style={{ '--frame': frame, '--frames': TOP.length }}>
       <div className="dock__group">
+        <span className={`dock__lamp${at < 0 ? ' is-out' : ''}`} aria-hidden="true" />
         {TOP.map((t) => (
           <Item
             key={t.id}
             id={t.id}
             label={t.label}
             badge={badges[t.id]}
-            on={t.id === 'menu' ? menuOpen : active === t.id}
+            on={t.id === lit}
             onClick={t.id === 'menu' ? onMenu : () => onSelect(t.id)}
           />
         ))}

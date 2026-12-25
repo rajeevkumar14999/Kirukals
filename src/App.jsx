@@ -1,7 +1,8 @@
-import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import AdminPage from './components/AdminPage';
 import ProfilePage from './components/ProfilePage';
 import Dock from './components/Dock';
+import Notepad from './components/Notepad';
 import PadEditor from './components/PadEditor';
 import HelpDesk from './components/HelpDesk';
 import PasswordDialog from './components/PasswordDialog';
@@ -19,6 +20,7 @@ import {
 } from './components/ProjectDialogs';
 import { backupDoc, onBackupState, state as backupState } from './screenplay/backup';
 import MenuPanel from './components/MenuPanel';
+import PrintPreview from './components/PrintPreview';
 import {
   AlternatesDialog,
   FormattingDialog,
@@ -30,39 +32,43 @@ import {
   TaggerDialog,
   WordCountDialog,
 } from './components/ToolDialogs';
-import { renameCharacter } from './screenplay/tools';
+import { moveSceneBefore, renameCharacter } from './screenplay/tools';
 import ChatToasts from './components/ChatToasts';
 import SettingsDialog from './components/SettingsDialog';
 import AuthPage from './components/AuthPage';
 import Editor from './components/Editor';
+import TranslateDialog from './components/TranslateDialog';
+import RevisionsDialog from './components/RevisionsDialog';
+import { applyTranslations } from './screenplay/translate';
 import Sidebar from './components/Sidebar';
 import TopBar from './components/TopBar';
 import { currentSession, isAdmin, signOut } from './auth/session';
 import { endSession, startTracking } from './auth/activity';
-import SubscribeDialog from './components/SubscribeDialog';
 import {
   FREE_SCRIPT_LIMIT,
-  PRODUCTION_PLAN,
   hasProduction,
   subscriptionFor,
 } from './billing/subscription';
-import { cachedLicence, refreshLicence, worthChecking } from './billing/licence';
 import { ensureTrial, spendTrial, trialLeft } from './billing/trial';
+import { FREE } from './billing/free';
 import { unreadCount } from './community/store';
 import { getInstallPrompt, install, isInstalled, onInstallable } from './install';
-import { isConfigured as hasServer } from './backend/supabase';
-import { currentRemoteSession, signOutRemote } from './backend/account';
 import { applyPendingUpdate, dismissUpdate, onUpdateReady, updatePending } from './update';
 
 // Read once by the sign-in page to explain why a guest was thrown out.
 export const GUEST_EXPIRED_FLAG = 'kirukals.guestExpired';
 import { FindReplaceDialog, ShortcutsDialog, TitlePageDialog, WatermarkDialog } from './components/Dialogs';
+import ProjectTabs from './components/ProjectTabs';
+import { useSettled } from './hooks/useSettled';
+import { useWindowMenu } from './hooks/useWindowMenu';
 import { useScriptDoc } from './hooks/useScriptDoc';
 import { TYPES } from './screenplay/elements';
-import { collectVocabulary, computeStats } from './screenplay/paginate';
-import { importScriptFile } from './screenplay/import';
+import { collectVocabulary, computeStats, lockPages, paginate } from './screenplay/paginate';
+import { clearMarks, markChanged, toggleMark } from './screenplay/revisions';
+import { IMPORT_ACCEPT, importScriptFile } from './screenplay/import';
 import {
   download,
+  printHtml,
   printScript,
   toFdx,
   toFountain,
@@ -76,14 +82,19 @@ import {
   loadDoc,
   loadIndex,
   loadPrefs,
+  loadTabs,
   saveDoc,
   savePrefs,
+  saveTabs,
   setScope,
 } from './screenplay/storage';
 import './styles/app.css';
 
 const slug = (s) =>
   (s || 'screenplay').replace(/[^\w\- ]+/g, '').trim().replace(/\s+/g, '-').toLowerCase() || 'screenplay';
+
+/** Too narrow for a panel beside the page: it opens over it. See app.css. */
+const isNarrow = () => window.matchMedia('(max-width: 820px)').matches;
 
 /**
  * Session gate. Themes are owned up here so the sign-in page and the editor
@@ -100,52 +111,11 @@ export default function App() {
 
   useEffect(() => savePrefs(prefs), [prefs]);
 
-  // A session held by the server outranks whatever this browser remembers:
-  // signing in on one machine should be enough for the next one.
-  useEffect(() => {
-    if (!hasServer() || session || signingOut.current) return;
-    let cancelled = false;
-    // A server that cannot be reached simply does not answer here, and the
-    // session this device remembers is left standing.
-    currentRemoteSession().catch(() => null).then((remote) => {
-      if (signingOut.current) return;
-      if (!cancelled && remote) {
-        setScope(remote.uid);
-        setSession(remote);
-        ensureTrial(remote.uid);
-      }
-    });
-    return () => { cancelled = true; };
-  }, [session]);
-
-  /**
-   * Coming back onto the network.
-   *
-   * A session signed in against the copy on this device is not the real one,
-   * so when the connection returns the app asks the server whether it still
-   * recognises this browser. If it does, the session is swapped for the
-   * server's own and the sync runs; if it does not — the token has expired, or
-   * the app was reopened — nothing is disturbed and the work keeps saving
-   * where it is, until the next sign-in with a connection sends it up.
-   */
-  useEffect(() => {
-    if (!session?.offline || !hasServer()) return undefined;
-    const reconnect = async () => {
-      const remote = await currentRemoteSession().catch(() => null);
-      if (remote && remote.uid === session.uid) setSession(remote);
-    };
-    if (navigator.onLine) reconnect();
-    window.addEventListener('online', reconnect);
-    return () => window.removeEventListener('online', reconnect);
-  }, [session]);
-
   useEffect(() => {
     document.documentElement.dataset.theme = prefs.theme;
   }, [prefs.theme]);
 
   const [view, setView] = useState('editor');
-  // Set while signing out, so the session restore below does not race it.
-  const signingOut = useRef(false);
   const [profileTab, setProfileTab] = useState('board');
   const [profileThreadId, setProfileThreadId] = useState(null);
 
@@ -169,19 +139,8 @@ export default function App() {
     ensureTrial(next.uid);
   };
 
-  const leave = async ({ guestExpired = false } = {}) => {
-    // The server session must go first. Clearing the local one while the
-    // remote is still alive lets the restore below sign the person straight
-    // back in — which is why signing out used to take two attempts.
-    signingOut.current = true;
+  const leave = ({ guestExpired = false } = {}) => {
     endSession();
-    if (hasServer()) {
-      try {
-        await signOutRemote();
-      } catch {
-        /* offline: the local session is cleared regardless */
-      }
-    }
     // A guest has nowhere to sign back in to, so their drafts go with them.
     // The trial clock deliberately survives sign-out — that is what makes the
     // ten minutes per account rather than per login.
@@ -190,7 +149,6 @@ export default function App() {
     signOut();
     setSession(null);
     setView('editor');
-    signingOut.current = false;
   };
 
   if (!session) {
@@ -243,6 +201,10 @@ function ScriptApp({ session, onSignOut, onGuestExpired, onOpenAdmin, onOpenProf
   const [index, setIndex] = useState(() => loadIndex());
   const [savedAt, setSavedAt] = useState(null);
   const [dialog, setDialog] = useState(null); // 'title' | 'find' | 'shortcuts'
+
+  // Printing shows the pages first. Every route to the printer goes through
+  // here so there is one answer to "what will come out", not several.
+  const showPrint = () => setDialog('print-preview');
   const [settingsPage, setSettingsPage] = useState(null); // which Customize page
   const [jump, setJump] = useState(null);
   // Bumped by the toolbar's Comment button; the editor knows which line is live.
@@ -261,10 +223,12 @@ function ScriptApp({ session, onSignOut, onGuestExpired, onOpenAdmin, onOpenProf
   const [section, setSection] = useState('project');
   const [menuOpen, setMenuOpen] = useState(false);
   // The panel beside the rail can be put away to give the page the screen.
-  const [panelOpen, setPanelOpen] = useState(true);
+  const [panelOpen, setPanelOpen] = useState(() => !isNarrow());
   // Which document of this project is on the canvas: the script, the private
   // pad, or one the writer added.
   const [docView, setDocView] = useState('screenplay');
+  const [notepadOpen, setNotepadOpen] = useState(false);
+  const toggleNotepad = () => setNotepadOpen((o) => !o);
   // Which preproduction sheet is on the canvas, when that section is showing.
   const [ppSheet, setPpSheet] = useState('locations');
   const [backup, setBackup] = useState(() => backupState());
@@ -280,37 +244,47 @@ function ScriptApp({ session, onSignOut, onGuestExpired, onOpenAdmin, onOpenProf
     initial.current = (first && loadDoc(first.id)) || saveDoc(blankDoc());
   }
 
-  const { doc, update, reset, undo, redo, canUndo, canRedo, noteCaret } = useScriptDoc(initial.current);
+  const {
+    doc, update: writeDoc, reset, takeHistory, undo, redo, canUndo, canRedo, noteCaret,
+  } = useScriptDoc(initial.current);
 
-  // Derived from the payment ledger, so a verified payment shows up as soon as
-  // the dialog closes.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+  // The script as of the last render, for anything that finishes later than
+  // it started, such as a file being read in.
+  const latest = useRef(doc);
+  latest.current = doc;
+
+  // Which scripts are open in tabs, in order. The one on screen always is.
+  const [tabs, setTabs] = useState(() => {
+    const open = loadTabs();
+    return open.includes(doc.id) ? open : [...open, doc.id];
+  });
+  useEffect(() => saveTabs(tabs), [tabs]);
+
   /**
-   * What the server says about this account.
+   * Every change to the script, with revision marks applied on the way past.
    *
-   * Asked on the way in and every few hours after, and remembered in
-   * between so a lost connection is not a lost month. The machine no
-   * longer decides whether it has been paid for.
+   * Marking sits here rather than in the editor because it must catch every
+   * change there is: typing, pasting, a translation applied, a
+   * scene dragged somewhere else. Anything that edits the script goes
+   * through this function, so anything that edits the script is marked.
    */
-  const [licence, setLicence] = useState(() => cachedLicence(session.uid));
+  const update = useCallback(
+    (producer, opts) =>
+      writeDoc((d) => {
+        const next = typeof producer === 'function' ? producer(d) : producer;
+        if (!d.revisions?.marking || !next || next === d || next.elements === d.elements) return next;
+        const marked = markChanged(d.elements, next.elements, d.revisions.current || 'blue');
+        return marked === next.elements ? next : { ...next, elements: marked };
+      }, opts),
+    [writeDoc],
+  );
 
-  useEffect(() => {
-    if (session.guest) return undefined;
-    let stopped = false;
-    const ask = () => {
-      if (!worthChecking(session.uid)) return;
-      refreshLicence(session.uid).then((found) => { if (!stopped) setLicence(found); });
-    };
-    ask();
-    const timer = setInterval(ask, 60 * 60 * 1000);
-    return () => { stopped = true; clearInterval(timer); };
-  }, [session.uid, session.guest]);
-
+  // Read from the payment ledger on this device.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   const subscription = useMemo(() => subscriptionFor(session.uid), [session.uid, billingTick]);
 
-  // Paid is what the server says. The old on-device ledger is still honoured
-  // so that nobody who was already approved is suddenly not.
-  const paid = licence.active || subscription.status === 'active';
+  // While the app is free, everyone counts as paid: no clock, no lock, no limit.
+  const paid = FREE || subscription.status === 'active';
   const isPro = paid;
   // Preproduction is sold on its own; billingTick refreshes it after a payment.
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -372,7 +346,40 @@ function ScriptApp({ session, onSignOut, onGuestExpired, onOpenAdmin, onOpenProf
 
   useEffect(() => onInstallable((p) => setCanInstall(Boolean(p))), []);
 
-  const stats = useMemo(() => computeStats(doc.elements), [doc.elements]);
+  /*
+    What the panels read.
+
+    Deferring alone was not enough: a low-priority render is still the same
+    thread, and at a hundred and twenty pages the scene list, the cast and
+    the locations were being rebuilt from six and a half thousand elements
+    behind every keystroke. Nobody reads a scene list while typing a word,
+    so it catches up a third of a second after the typing stops.
+  */
+  const settled = useSettled(useDeferredValue(doc), 300);
+  // Except for a different script, whose panels must not show the last one's.
+  const quietDoc = settled.id === doc.id ? settled : doc;
+
+  /*
+    Two questions, asked at two speeds.
+
+    Where the pages break has to be current: it decides which sheet a line
+    is drawn on, and a stale answer makes a newly typed line jump. The
+    scene list, the cast and the word count are read by panels nobody is
+    looking at while they type, and walking every element to rebuild them
+    on each keystroke was most of what a long script cost.
+
+    So the layout is worked out live and the rest catches up when the
+    typing stops.
+  */
+  const layout = useMemo(() => paginate(doc.elements, doc.lock), [doc.elements, doc.lock]);
+  const settledStats = useMemo(
+    () => computeStats(quietDoc.elements, quietDoc.lock),
+    [quietDoc.elements, quietDoc.lock],
+  );
+  const stats = useMemo(
+    () => ({ ...settledStats, pages: layout.pages, pageOf: layout.pageOf, pageCount: layout.pageCount }),
+    [settledStats, layout],
+  );
 
   /**
    * The panels read the script; nobody types into them.
@@ -384,7 +391,6 @@ function ScriptApp({ session, onSignOut, onGuestExpired, onOpenAdmin, onOpenProf
    * starts again, so a fast typist never pays for a list they are not looking
    * at.
    */
-  const quietDoc = useDeferredValue(doc);
   const vocab = useMemo(() => collectVocabulary(quietDoc.elements), [quietDoc.elements]);
   const commentCount = useMemo(
     () => doc.elements.reduce((n, el) => n + (el.comments?.length || 0), 0),
@@ -409,16 +415,31 @@ function ScriptApp({ session, onSignOut, onGuestExpired, onOpenAdmin, onOpenProf
    */
   useEffect(() => onUpdateReady(setUpdateReady), []);
 
-  const openDocument = (doc.documents || []).find((d) => d.id === docView) || null;
-
-  const addDocument = (name) => {
-    const id = `d_${Date.now().toString(36)}`;
-    update((d) => ({ ...d, documents: [...(d.documents || []), { id, name, body: '' }] }));
-    setDocView(id);
+  /** The Comments panel, whatever was on screen before it. */
+  const showComments = () => {
+    setSection('comments');
+    setPanelOpen(true);
+    if (String(docView).startsWith('pp:') || docView === 'analysis') setDocView('screenplay');
   };
 
+  const openDocument = (doc.documents || []).find((d) => d.id === docView) || null;
+
+  const makeDocument = (name, body = '') => {
+    const id = `d_${Date.now().toString(36)}`;
+    update((d) => ({ ...d, documents: [...(d.documents || []), { id, name, body }] }), { aside: true });
+    return id;
+  };
+
+  const addDocument = (name) => setDocView(makeDocument(name));
+
+  const renameDocument = (id, name) =>
+    update(
+      (d) => ({ ...d, documents: (d.documents || []).map((x) => (x.id === id ? { ...x, name } : x)) }),
+      { aside: true },
+    );
+
   const deleteDocument = (id) => {
-    update((d) => ({ ...d, documents: (d.documents || []).filter((x) => x.id !== id) }));
+    update((d) => ({ ...d, documents: (d.documents || []).filter((x) => x.id !== id) }), { aside: true });
     setDocView((v) => (v === id ? 'screenplay' : v));
   };
 
@@ -428,7 +449,7 @@ function ScriptApp({ session, onSignOut, onGuestExpired, onOpenAdmin, onOpenProf
         id === 'pad'
           ? { ...d, pad: body }
           : { ...d, documents: (d.documents || []).map((x) => (x.id === id ? { ...x, body } : x)) },
-      { coalesceKey: `doc:${id}` },
+      { aside: true },
     );
 
   /** Write the open script into the backup folder, and say so either way. */
@@ -531,18 +552,50 @@ function ScriptApp({ session, onSignOut, onGuestExpired, onOpenAdmin, onOpenProf
 
   /* ---------------- persistence ---------------- */
 
+  /*
+    What the window asks before it closes.
+
+    The app autosaves, so most of the time there is nothing to lose and the
+    window should simply close -- being asked "save?" when everything is
+    already saved teaches people to dismiss the question without reading it,
+    which is how the one that mattered gets dismissed too. So a flag is kept
+    here: set the moment the script changes, cleared the moment it is written.
+    The desktop reads it on close and only interrupts when there really is
+    unwritten work.
+  */
+  const unsaved = useRef(false);
+
+
   // Autosave must never take the app down with it. A full browser store is a
   // condition to report, not an exception to throw during a keystroke.
+  // The document changed; until it is written, the window must say so.
+  useEffect(() => { unsaved.current = true; }, [doc]);
+
+  /*
+    The desktop shell asks these two questions on its way out: is there
+    anything unwritten, and if so please write it. Kept on the window because
+    the main process can only reach the page by evaluating script in it.
+  */
+  useEffect(() => {
+    window.__kirukalsUnsaved = () => unsaved.current === true;
+    window.__kirukalsSave = () => { flushSaveRef.current?.(); return true; };
+  }, []);
+  const flushSaveRef = useRef(null);
+
+
   const flushSave = useCallback(
     (d) => {
       try {
         const stamped = saveDoc(d);
+        unsaved.current = false;
         setSavedAt(stamped.updatedAt);
         setIndex(loadIndex());
         setStorageFull(null);
+        return true;
       } catch (e) {
-        if (e instanceof StorageFullError) setStorageFull(e.message);
-        else throw e;
+        if (!(e instanceof StorageFullError)) throw e;
+        setStorageFull(e.message);
+        return false;
       }
     },
     [session],
@@ -574,31 +627,96 @@ function ScriptApp({ session, onSignOut, onGuestExpired, onOpenAdmin, onOpenProf
 
   /* ---------------- script management ---------------- */
 
+  // What each script in a tab was left like: its undo history, its caret, how
+  // far down the page was, and which of its documents was showing.
+  const left = useRef(new Map());
+  const canvas = useRef(null);
+  const scrollTo = useRef(null);
+
+  /**
+   * Put another script on screen. Every way of changing script comes through
+   * here, because all of them have to save the one being left first: autosave
+   * waits for a pause in the typing, and changing script would cancel it.
+   *
+   * Returns false, having changed nothing, if that save could not be made.
+   */
+  const show = (next) => {
+    const from = latest.current;
+    if (next.id === from.id) return true;
+    if (unsaved.current && !flushSave(from)) return false;
+    const stamp = (id) => loadIndex().find((d) => d.id === id)?.updatedAt;
+    left.current.set(from.id, {
+      history: takeHistory(), caret: caret.current, scroll: canvas.current?.scrollTop, view: docView, stamp: stamp(from.id),
+    });
+
+    // Saved since by another window, a script's old history no longer fits it.
+    const was = left.current.get(next.id);
+    const back = was?.stamp === stamp(next.id) ? was : null;
+    reset(next, back?.history);
+    setTabs((ids) => (ids.includes(next.id) ? ids : [...ids, next.id]));
+    setActive({ element: null, i: 0 });
+    caret.current = back?.caret || null;
+    wasOpen.current = null;
+    scrollTo.current = back?.scroll ?? 0;
+    setJump(back?.caret ? { ...back.caret, at: Date.now(), scroll: 'none' } : null);
+    // A report or a production sheet stays up, now about this script.
+    const sheet = (v) => v === 'analysis' || String(v).startsWith('pp:');
+    setDocView((v) => (sheet(v) ? v : back && !sheet(back.view) ? back.view : 'screenplay'));
+    return true;
+  };
+
+  useLayoutEffect(() => {
+    if (canvas.current && scrollTo.current !== null) canvas.current.scrollTop = scrollTo.current;
+    scrollTo.current = null;
+  }, [doc.id]);
+
   const openDoc = (id) => {
     const next = loadDoc(id);
-    if (next) reset(next);
+    if (next) show(next);
+  };
+
+  /** Close a tab. The script stays in the portfolio; nothing is deleted. */
+  const closeTab = (id) => {
+    if (tabs.length < 2) return;
+    if (id === doc.id) {
+      const at = tabs.indexOf(id);
+      const next = loadDoc(tabs[at + 1] || tabs[at - 1]);
+      if (!next || !show(next)) return;
+    }
+    left.current.delete(id);
+    setTabs((ids) => ids.filter((t) => t !== id));
+  };
+
+  const stepTab = (by) => {
+    if (tabs.length > 1) openDoc(tabs[(tabs.indexOf(doc.id) + by + tabs.length) % tabs.length]);
   };
 
   const newDoc = () => {
-    // The free tier keeps a few scripts; past that the upgrade is the next step.
-    if (subscription.status !== 'active' && index.length >= FREE_SCRIPT_LIMIT) {
+    // The free tier keeps a few scripts.
+    if (!paid && index.length >= FREE_SCRIPT_LIMIT) {
       setNotice({
         kind: 'warn',
-        text: `A free account keeps ${FREE_SCRIPT_LIMIT} scripts. Upgrade to Kirukals Pro for unlimited scripts.`,
+        text: `A free account keeps ${FREE_SCRIPT_LIMIT} scripts. Back one up and delete it to make room.`,
       });
-      setDialog('subscribe');
       return;
     }
     const d = saveDoc(blankDoc(`Untitled ${index.length + 1}`));
     setIndex(loadIndex());
-    reset(d);
+    show(d);
   };
 
   const removeDoc = (id) => {
     if (!window.confirm('Delete this script? This cannot be undone.')) return;
     deleteDoc(id);
     setIndex(loadIndex());
+    left.current.delete(id);
+    setTabs((ids) => ids.filter((t) => t !== id));
   };
+
+  // The menu and the Project panel both open this one picker. It lives in the
+  // app itself, so it is there whichever panel is open, or none.
+  const importInput = useRef(null);
+  const pickImport = () => importInput.current?.click();
 
   const importFile = async (file) => {
     setNotice(null);
@@ -608,12 +726,14 @@ function ScriptApp({ session, onSignOut, onGuestExpired, onOpenAdmin, onOpenProf
       const title = parsed.titlePage?.title || base.name;
       const d = saveDoc({
         ...base,
+        ...parsed.rest,
         name: title,
         titlePage: { ...base.titlePage, ...parsed.titlePage, title },
         elements: parsed.elements,
       });
       setIndex(loadIndex());
-      reset(d);
+      show(d);
+      if (isNarrow()) setPanelOpen(false); // it would be covering the script
       setNotice({
         kind: parsed.notes.length ? 'warn' : 'ok',
         text: [
@@ -626,13 +746,29 @@ function ScriptApp({ session, onSignOut, onGuestExpired, onOpenAdmin, onOpenProf
     }
   };
 
-  const exportAs = (kind) => {
-    const name = slug(doc.titlePage?.title || doc.name);
-    if (kind === 'fountain') download(`${name}.fountain`, toFountain(doc));
-    if (kind === 'fdx') download(`${name}.fdx`, toFdx(doc), 'application/xml');
-    if (kind === 'txt') download(`${name}.txt`, toPlainText(doc));
-    if (kind === 'json') download(`${name}.json`, JSON.stringify(doc, null, 2), 'application/json');
+  const exportAs = async (kind, filename) => {
+    const name = filename || slug(doc.titlePage?.title || doc.name);
+    if (kind === 'fountain') return download(`${name}.fountain`, toFountain(doc));
+    if (kind === 'fdx') return download(`${name}.fdx`, toFdx(doc), 'application/xml');
+    if (kind === 'txt') return download(`${name}.txt`, toPlainText(doc));
+    if (kind === 'json') return download(`${name}.json`, JSON.stringify(doc, null, 2), 'application/json');
+    if (kind === 'pdf') {
+      /*
+        On the desktop the pages are rendered to a PDF and saved like any
+        other file. In a browser there is no such thing, so the print
+        preview stands in -- the writer chooses "Save as PDF" there.
+      */
+      const files = typeof window !== 'undefined' && window.kirukals?.files;
+      if (!files?.pdf) { showPrint(); return { canceled: false }; }
+      const made = await files.pdf(printHtml(doc, prefs), prefs.paper);
+      if (!made?.ok) return { canceled: false, error: made?.error };
+      return files.save(`${name}.pdf`, { base64: made.base64 }, 'pdf');
+    }
+    return undefined;
   };
+
+  // Kept current so the close handler saves the document as it stands now.
+  flushSaveRef.current = () => flushSave(doc);
 
   /* ---------------- the menu ---------------- */
 
@@ -682,7 +818,7 @@ function ScriptApp({ session, onSignOut, onGuestExpired, onOpenAdmin, onOpenProf
     {
       id: 'm-comments', label: 'Comments', arrow: true,
       badge: commentCount || undefined,
-      shortcut: 'Ctrl+Alt+M', run: () => setSection('comments'),
+      shortcut: 'Ctrl+Alt+M', run: () => showComments(),
     },
     {
       id: 'm-spell', label: 'Spelling & Grammar', arrow: true,
@@ -714,9 +850,9 @@ function ScriptApp({ session, onSignOut, onGuestExpired, onOpenAdmin, onOpenProf
     { id: 'm-tagger', label: 'Tagger', shortcut: 'Ctrl+Alt+T', run: () => setDialog('tagger') },
     { id: 'm-read', label: 'ReadAloud', keywords: 'speech voice', run: () => setDialog('readaloud') },
     {
-      id: 'm-translate', label: 'AutoTranslate', disabled: true,
-      note: 'Translation needs a service to call. Kirukals runs entirely offline, so it is not available.',
-      run: () => {},
+      id: 'm-translate', label: 'AutoTranslate',
+      keywords: 'translate tamil language dialogue action',
+      run: () => setDialog('translate'),
     },
     { id: 'm-sched', label: 'Writing Schedule', keywords: 'goal pages', run: () => setDialog('schedule') },
     { id: 'm-rename', label: 'Rename Character…', run: () => setDialog('rename') },
@@ -746,7 +882,7 @@ function ScriptApp({ session, onSignOut, onGuestExpired, onOpenAdmin, onOpenProf
     },
 
     { group: true, label: 'Share' },
-    { id: 'm-print', label: 'Print / Save as PDF', shortcut: 'Ctrl+P', run: () => printScript(doc, prefs) },
+    { id: 'm-print', label: 'Print / Save as PDF', shortcut: 'Ctrl+P', run: () => showPrint() },
     { id: 'm-fountain', label: 'Export Fountain (.fountain)', run: () => exportAs('fountain') },
     { id: 'm-fdx', label: 'Export Final Draft (.fdx)', run: () => exportAs('fdx') },
     { id: 'm-txt', label: 'Export plain text (.txt)', run: () => exportAs('txt') },
@@ -767,7 +903,12 @@ function ScriptApp({ session, onSignOut, onGuestExpired, onOpenAdmin, onOpenProf
         return;
       }
       if (!(e.ctrlKey || e.metaKey) || !e.altKey) return;
-      const k = e.code === 'KeyT' ? 't' : e.code === 'KeyA' ? 'a' : e.code === 'KeyK' ? 'k' : e.key.toLowerCase();
+      const k = e.code === 'KeyT' ? 't'
+        : e.code === 'KeyA' ? 'a'
+          : e.code === 'KeyK' ? 'k'
+            : e.code === 'KeyN' ? 'n'
+              : e.key.toLowerCase();
+      if (k === 'n') { e.preventDefault(); toggleNotepad(); }
       if (k === 't') { e.preventDefault(); setDialog('tagger'); }
       if (k === 'a') { e.preventDefault(); setDialog('alternates'); }
       if (k === 'k') { e.preventDefault(); togglePin(); }
@@ -776,7 +917,55 @@ function ScriptApp({ session, onSignOut, onGuestExpired, onOpenAdmin, onOpenProf
     return () => window.removeEventListener('keydown', onKey);
   }); // rebound each render so it always sees the current line
 
+  // Ctrl+Tab goes round the open projects. Caught on the way down, because in
+  // the editor Tab changes the kind of line.
+  useEffect(() => {
+    const onKey = (e) => {
+      if (!e.ctrlKey || e.altKey || e.key !== 'Tab' || dialog) return;
+      e.preventDefault();
+      e.stopPropagation();
+      stepTab(e.shiftKey ? -1 : 1);
+    };
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
+  }); // rebound each render so it always sees the current tabs
+
   /* ---------------- editing operations ---------------- */
+
+  // Where the writing was left off — the line and the offset into it. Set by
+  // the editor as the caret moves; read when a dialog hands the caret back.
+  const caret = useRef(null);
+
+  /* ---------------- revisions and locked pages ---------------- */
+
+  const setRevisions = (next) => update((d) => ({ ...d, revisions: next }));
+
+  /*
+    Clearing marks must not itself be marked, or clearing would be
+    impossible — so it goes straight to the document, around the marking.
+  */
+  const clearRevisions = (colour) =>
+    writeDoc((d) => {
+      const els = clearMarks(d.elements, colour);
+      return els === d.elements ? d : { ...d, elements: els };
+    });
+
+  const markLine = (id) =>
+    writeDoc((d) => ({
+      ...d,
+      elements: toggleMark(d.elements, id, d.revisions?.current || 'blue'),
+    }));
+
+  /**
+   * Lock or unlock the page numbers.
+   *
+   * Locking records where the breaks fall right now; unlocking throws the
+   * record away and lets the script repaginate, which is a real change to
+   * every page number after the first edit, so it is offered plainly rather
+   * than happening by itself.
+   */
+  const lockPaging = (on) =>
+    writeDoc((d) => ({ ...d, lock: on ? lockPages(d.elements) : null }));
 
   // Move a whole scene: its heading plus everything up to the next heading.
   const moveScene = (sceneId, delta) => {
@@ -798,6 +987,14 @@ function ScriptApp({ session, onSignOut, onGuestExpired, onOpenAdmin, onOpenProf
     });
   };
 
+  // Dropping a scene somewhere else on the page, as opposed to nudging it
+  // up or down in the sidebar.
+  const dropScene = (sceneId, beforeId) =>
+    update((d) => {
+      const els = moveSceneBefore(d.elements, sceneId, beforeId);
+      return els === d.elements ? d : { ...d, elements: els };
+    });
+
   const replaceAll = (query, replacement, caseSensitive) => {
     const re = new RegExp(
       query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'),
@@ -816,7 +1013,8 @@ function ScriptApp({ session, onSignOut, onGuestExpired, onOpenAdmin, onOpenProf
 
   const setActiveType = (type) => {
     const el = active.element;
-    if (!el) return;
+    // Already that: nothing to change, and nothing for undo to take back.
+    if (!el || el.type === type) return;
     update((d) => ({
       ...d,
       elements: d.elements.map((x) =>
@@ -860,9 +1058,11 @@ function ScriptApp({ session, onSignOut, onGuestExpired, onOpenAdmin, onOpenProf
     newDoc, printScript, togglePin,
     setCommentTick, setDualTick,
     onOpenProfile, onSignOut,
-    onImport: () => document.getElementById('kirukals-import')?.click(),
+    onImport: pickImport,
     onHelp: () => window.dispatchEvent(new CustomEvent('kirukals:help')),
+    toggleLock: lockPaging, notepadOpen, toggleNotepad,
   });
+  useWindowMenu(menus);
 
   /* ---------------- global shortcuts ---------------- */
 
@@ -882,7 +1082,7 @@ function ScriptApp({ session, onSignOut, onGuestExpired, onOpenAdmin, onOpenProf
         setDialog('find');
       } else if (k === 'p') {
         e.preventDefault();
-        printScript(doc, prefs);
+        showPrint();
       } else if (k === 's') {
         e.preventDefault();
         flushSave(doc);
@@ -902,7 +1102,13 @@ function ScriptApp({ session, onSignOut, onGuestExpired, onOpenAdmin, onOpenProf
    */
   const onActiveChange = useCallback((element, i, pos) => {
     setActive((prev) => (prev.element === element && prev.i === i ? prev : { element, i }));
-    if (element?.id) noteCaret({ id: element.id, pos: pos ?? null });
+    if (element?.id) {
+      noteCaret({ id: element.id, pos: pos ?? null });
+      // Kept in a ref rather than in state: a number that changes on every
+      // arrow key would re-render the whole editor for a caret nobody has
+      // asked about.
+      caret.current = { id: element.id, pos };
+    }
   }, [noteCaret]);
 
   /**
@@ -919,7 +1125,10 @@ function ScriptApp({ session, onSignOut, onGuestExpired, onOpenAdmin, onOpenProf
     if (!wasOpen.current) return;
     const id = wasOpen.current;
     wasOpen.current = null;
-    setJump({ id, pos: null, at: Date.now(), scroll: 'nearest' });
+    // Back to the offset the caret was at, not the end of the line, which is
+    // the same loss of place that undo used to have.
+    const pos = caret.current?.id === id ? caret.current.pos ?? null : null;
+    setJump({ id, pos, at: Date.now(), scroll: 'nearest' });
   }, [dialog]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
@@ -936,10 +1145,9 @@ function ScriptApp({ session, onSignOut, onGuestExpired, onOpenAdmin, onOpenProf
         prefs={prefs}
         setPrefs={setPrefs}
         onExport={exportAs}
-        onPrint={() => printScript(doc, prefs)}
+        onPrint={() => showPrint()}
         onTitlePage={() => setDialog('title')}
         onFind={() => setDialog('find')}
-        onComment={() => setCommentTick((n) => n + 1)}
         onWatermark={() => setDialog('watermark')}
         onNewScript={newDoc}
         onShortcuts={() => setDialog('shortcuts')}
@@ -951,10 +1159,23 @@ function ScriptApp({ session, onSignOut, onGuestExpired, onOpenAdmin, onOpenProf
         onOpenAdmin={onOpenAdmin}
         onOpenProfile={onOpenProfile}
         unread={unread}
-        subscription={subscription}
+        notepadOpen={notepadOpen}
+        onNotepad={toggleNotepad}
+        subscription={FREE ? null : subscription}
         canInstall={canInstall && !isInstalled()}
         onInstall={install}
         trialMs={exempt ? null : trialMs}
+      />
+
+      <ProjectTabs
+        tabs={tabs.map((id) => ({
+          id,
+          name: id === doc.id ? doc.titlePage?.title || doc.name : index.find((d) => d.id === id)?.name,
+        }))}
+        current={doc.id}
+        onSelect={openDoc}
+        onClose={closeTab}
+        onAdd={() => setDialog('portfolio')}
       />
 
       {storageFull && (
@@ -1021,6 +1242,18 @@ function ScriptApp({ session, onSignOut, onGuestExpired, onOpenAdmin, onOpenProf
           onToggleTheme={() => setPrefs((p) => ({ ...p, theme: p.theme === 'dark' ? 'light' : 'dark' }))}
         />
 
+        <input
+          ref={importInput}
+          type="file"
+          accept={IMPORT_ACCEPT}
+          hidden
+          onChange={(e) => {
+            const file = e.target.files?.[0];
+            if (file) importFile(file);
+            e.target.value = '';
+          }}
+        />
+
         {menuOpen && <MenuPanel items={menuItems} onClose={() => setMenuOpen(false)} />}
 
         {panelOpen && (
@@ -1036,14 +1269,14 @@ function ScriptApp({ session, onSignOut, onGuestExpired, onOpenAdmin, onOpenProf
           onNew={newDoc}
           onOpen={openDoc}
           onDelete={removeDoc}
-          onImportFile={importFile}
+          onImport={pickImport}
           docView={docView}
           ppSheet={ppSheet}
           onOpenSheet={(sheet) => { setPpSheet(sheet); setDocView(`pp:${sheet}`); }}
           owner={session.name}
           backup={backup}
           onCommand={(id) => {
-            if (id === 'print') return printScript(doc, prefs);
+            if (id === 'print') return showPrint();
             if (id === 'export') return setDialog('exportpick');
             if (id === 'analyse') return setDocView('analysis');
             return setDialog(id);
@@ -1058,6 +1291,9 @@ function ScriptApp({ session, onSignOut, onGuestExpired, onOpenAdmin, onOpenProf
         )}
 
         <main
+          // Another script starts from a clean page, not the last one's.
+          key={doc.id}
+          ref={canvas}
           className={`canvas${
             docView === 'screenplay'
               ? ''
@@ -1070,7 +1306,7 @@ function ScriptApp({ session, onSignOut, onGuestExpired, onOpenAdmin, onOpenProf
             <AnalysisReport
               doc={doc}
               stats={stats}
-              onCommand={(id) => (id === 'print' ? printScript(doc, prefs) : setDialog(id))}
+              onCommand={(id) => (id === 'print' ? showPrint() : setDialog(id))}
             />
           ) : String(docView).startsWith('pp:') ? (
             <Preproduction
@@ -1078,7 +1314,7 @@ function ScriptApp({ session, onSignOut, onGuestExpired, onOpenAdmin, onOpenProf
               stats={stats}
               sheet={docView.slice(3)}
               locked={!production}
-              onUnlock={() => setDialog('production')}
+              onUnlock={() => setNotice({ kind: 'warn', text: 'Preproduction cannot be bought from inside the app.' })}
               board={doc.preproduction || emptyBoard()}
               onChange={(board) => update((d) => ({ ...d, preproduction: board }), { coalesceKey: 'preprod' })}
               onJump={(id) => { setDocView('screenplay'); setJump({ id, pos: 0, at: Date.now() }); }}
@@ -1086,6 +1322,8 @@ function ScriptApp({ session, onSignOut, onGuestExpired, onOpenAdmin, onOpenProf
             />
           ) : docView !== 'screenplay' ? (
             <PadEditor
+              key={docView}
+              id={`${doc.id}:${docView}`}
               title={docView === 'pad' ? 'Private Pad' : openDocument?.name || 'Document'}
               note={
                 docView === 'pad'
@@ -1101,6 +1339,7 @@ function ScriptApp({ session, onSignOut, onGuestExpired, onOpenAdmin, onOpenProf
             update={update}
             prefs={prefs}
             pages={stats.pages}
+            pageLabels={stats.labels}
             vocab={vocab}
             jump={jump}
             author={session.name}
@@ -1109,6 +1348,8 @@ function ScriptApp({ session, onSignOut, onGuestExpired, onOpenAdmin, onOpenProf
             onNotice={setNotice}
             watermark={doc.watermark}
             onActiveChange={onActiveChange}
+            onMarkLine={markLine}
+            onDropScene={dropScene}
           />
           )}
         </main>
@@ -1142,22 +1383,6 @@ function ScriptApp({ session, onSignOut, onGuestExpired, onOpenAdmin, onOpenProf
           onClose={() => setDialog(null)}
         />
       )}
-      {(dialog === 'subscribe' || (locked && !session.guest)) && (
-        <SubscribeDialog
-          session={session}
-          blocking={locked}
-          onSignOut={onSignOut}
-          onChanged={() => {
-            setBillingTick((t) => t + 1);
-            setTrialMs(trialLeft(session.uid));
-          }}
-          onClose={() => {
-            if (locked) return; // the wall is not dismissible
-            setDialog(null);
-            setBillingTick((t) => t + 1);
-          }}
-        />
-      )}
       {dialog === 'shortcuts' && <ShortcutsDialog onClose={() => setDialog(null)} />}
       {settingsPage && (
         <SettingsDialog
@@ -1171,17 +1396,6 @@ function ScriptApp({ session, onSignOut, onGuestExpired, onOpenAdmin, onOpenProf
         <PasswordDialog session={session} onClose={() => setDialog(null)} />
       )}
 
-      {dialog === 'production' && (
-        <SubscribeDialog
-          session={session}
-          plan={PRODUCTION_PLAN}
-          onChanged={() => setBillingTick((t) => t + 1)}
-          onClose={() => {
-            setDialog(null);
-            setBillingTick((t) => t + 1);
-          }}
-        />
-      )}
       {dialog === 'download' && (
         <DownloadDialog
           onClose={() => setDialog(null)}
@@ -1211,8 +1425,11 @@ function ScriptApp({ session, onSignOut, onGuestExpired, onOpenAdmin, onOpenProf
       {dialog === 'newdoc' && (
         <NewDocumentDialog onCreate={addDocument} onClose={() => setDialog(null)} />
       )}
+      {dialog === 'print-preview' && (
+        <PrintPreview doc={doc} prefs={prefs} onClose={() => setDialog(null)} />
+      )}
       {dialog === 'exportpick' && (
-        <ExportPickDialog onPick={exportAs} onPrint={() => printScript(doc, prefs)} onClose={() => setDialog(null)} />
+        <ExportPickDialog doc={doc} onPick={exportAs} onClose={() => setDialog(null)} />
       )}
       {dialog === 'wordcount' && (
         <WordCountDialog doc={doc} stats={stats} onClose={() => setDialog(null)} />
@@ -1261,6 +1478,42 @@ function ScriptApp({ session, onSignOut, onGuestExpired, onOpenAdmin, onOpenProf
         />
       )}
       {dialog === 'readaloud' && <ReadAloudDialog doc={doc} onClose={() => setDialog(null)} />}
+      {dialog === 'revisions' && (
+        <RevisionsDialog
+          doc={doc}
+          onChange={setRevisions}
+          onClear={clearRevisions}
+          onLock={lockPaging}
+          onClose={() => setDialog(null)}
+        />
+      )}
+      {notepadOpen && (
+        <Notepad
+          // Another script's notes come with their own undo.
+          key={`notes-${doc.id}`}
+          name={doc.titlePage?.title || doc.name || 'Untitled'}
+          scriptId={doc.id}
+          notes={[{ id: 'pad', name: 'Private Pad', body: doc.pad || '' }, ...(doc.documents || [])]}
+          onChange={setDocumentBody}
+          onAdd={makeDocument}
+          onRename={renameDocument}
+          onDelete={deleteDocument}
+          look={prefs.notepad}
+          onLook={(patch) => setPrefs((p) => ({ ...p, notepad: { ...p.notepad, ...patch } }))}
+          onClose={() => setNotepadOpen(false)}
+          onNotice={setNotice}
+        />
+      )}
+      {dialog === 'translate' && (
+        <TranslateDialog
+          doc={doc}
+          active={active.element}
+          onApply={(picked) =>
+            update((d) => ({ ...d, elements: applyTranslations(d.elements, picked) }))
+          }
+          onClose={() => setDialog(null)}
+        />
+      )}
       {dialog === 'alternates' && (
         <AlternatesDialog
           element={active.element}

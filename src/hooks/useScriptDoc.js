@@ -48,12 +48,16 @@ export function useScriptDoc(initialDoc) {
   const caret = useRef(null);
   const noteCaret = useCallback((where) => { caret.current = where; }, []);
 
-  const update = useCallback((producer, { coalesceKey = null, endsRun = false } = {}) => {
+  const update = useCallback((producer, { coalesceKey = null, endsRun = false, aside = false } = {}) => {
     setDocState((prev) => {
       const next = typeof producer === 'function' ? producer(prev) : producer;
       if (next === prev) return prev;
 
       const now = Date.now();
+      // Notes beside the script are not steps in writing it: undoing the script
+      // never touched them, so a step for one would be a Ctrl+Z that does nothing.
+      if (aside) return { ...next, updatedAt: now };
+
       const sameRun =
         coalesceKey !== null &&
         coalesceKey === lastKey.current &&
@@ -79,10 +83,15 @@ export function useScriptDoc(initialDoc) {
     });
   }, []);
 
-  // Replace the document wholesale (open / import / new) and clear history.
-  const reset = useCallback((newDoc) => {
-    past.current = [];
-    future.current = [];
+  /** The undo history as it stands, to hand back to `reset` later. */
+  const takeHistory = useCallback(() => ({ past: past.current, future: future.current }), []);
+
+  // Replace the document wholesale (open / import / new). Its history starts
+  // empty, unless this is a script being come back to with its own.
+  const reset = useCallback((newDoc, history) => {
+    past.current = history?.past || [];
+    future.current = history?.future || [];
+    caret.current = null;
     lastKey.current = null;
     runChars.current = 0;
     setDocState(newDoc);
@@ -133,6 +142,7 @@ export function useScriptDoc(initialDoc) {
     update,
     noteCaret,
     reset,
+    takeHistory,
     undo,
     redo,
     canUndo: past.current.length > 0,

@@ -15,10 +15,7 @@ import {
   openThread,
   threadsFor,
 } from '../community/store';
-import SubscribeDialog from './SubscribeDialog';
 import AppUpdate from './AppUpdate';
-import { PLAN, subscriptionFor } from '../billing/subscription';
-import { formatLeft, trialLeft } from '../billing/trial';
 import { scriptCountFor } from '../screenplay/storage';
 import '../styles/community.css';
 
@@ -39,7 +36,6 @@ const TABS = [
   { id: 'applied', label: 'My replies' },
   { id: 'chat', label: 'Messages' },
   { id: 'alerts', label: 'Notifications' },
-  { id: 'plan', label: 'Membership' },
   { id: 'update', label: 'Updates' },
 ];
 
@@ -92,10 +88,6 @@ export default function ProfilePage({ session, onExit, initialTab = 'board', ini
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `tick` re-reads storage
   }, [session.uid, tick]);
 
-  const sub = useMemo(() => subscriptionFor(session.uid), [session.uid, tick]);
-  const [paying, setPaying] = useState(false);
-  const trialMs = session.guest ? 0 : trialLeft(session.uid);
-
   const openAlerts = () => {
     setTab('alerts');
     markAllRead(session.uid);
@@ -111,7 +103,6 @@ export default function ProfilePage({ session, onExit, initialTab = 'board', ini
           <h1>{session.name}</h1>
           <p>
             {session.email || 'Guest session'} ·{' '}
-            {sub.status === 'active' ? `Pro until ${fmtDate(sub.activeUntil)}` : 'Free account'} ·{' '}
             {scriptCountFor(session.uid)} scripts
           </p>
         </div>
@@ -413,88 +404,6 @@ export default function ProfilePage({ session, onExit, initialTab = 'board', ini
 
       {/* ----------------------------- updates ---------------------------- */}
       {tab === 'update' && <AppUpdate />}
-
-      {/* --------------------------- membership --------------------------- */}
-      {tab === 'plan' && (
-        <section className="cm-list">
-          <article className="plan-card">
-            <header>
-              <div>
-                <h2>{PLAN.name}</h2>
-                <p className="plan-card__price">
-                  ₹{(PLAN.amountPaise / 100).toFixed(0)} <span>/ {PLAN.periodLabel}</span>
-                </p>
-              </div>
-              <span
-                className={[
-                  'plan-card__state',
-                  sub.status === 'active' ? 'is-active' : '',
-                  sub.status === 'pending' ? 'is-pending' : '',
-                ].filter(Boolean).join(' ')}
-              >
-                {sub.status === 'active'
-                  ? `Active · ${sub.daysLeft} days left`
-                  : sub.status === 'pending'
-                    ? 'Waiting for approval'
-                    : session.guest
-                      ? 'Guest session'
-                      : sub.status === 'expired'
-                        ? 'Expired'
-                        : trialMs > 0
-                          ? `Free trial · ${formatLeft(trialMs)} left`
-                          : 'Trial finished'}
-              </span>
-            </header>
-
-            <ul className="plan-card__features">
-              {PLAN.features.map((f) => <li key={f}>{f}</li>)}
-            </ul>
-
-            <footer>
-              {session.guest ? (
-                <p className="hint">
-                  A guest session cannot hold a subscription — its work is erased when the ten
-                  minutes are up. Create an account first, then come back here.
-                </p>
-              ) : sub.status === 'active' ? (
-                <>
-                  <p className="hint">
-                    Paid up to {fmtDate(sub.activeUntil)}. Renewing early adds another month on
-                    top of what is left, so nothing is lost by paying ahead.
-                  </p>
-                  <button className="btn" onClick={() => setPaying(true)}>Renew a month</button>
-                </>
-              ) : sub.status === 'pending' ? (
-                <p className="hint">
-                  Your payment is with the admin. The writing pad unlocks the moment it is
-                  approved — you do not need to pay again.
-                </p>
-              ) : (
-                <>
-                  <p className="hint">
-                    Pay by UPI, then the admin confirms it against the bank record. Until that
-                    confirmation the writing pad stays locked.
-                  </p>
-                  <button className="btn btn--primary" onClick={() => setPaying(true)}>
-                    {sub.status === 'expired' ? 'Renew' : 'Upgrade'} — ₹{(PLAN.amountPaise / 100).toFixed(0)} / {PLAN.periodLabel}
-                  </button>
-                </>
-              )}
-            </footer>
-          </article>
-        </section>
-      )}
-
-      {paying && (
-        <SubscribeDialog
-          session={session}
-          onChanged={() => setTick((t) => t + 1)}
-          onClose={() => {
-            setPaying(false);
-            setTick((t) => t + 1);
-          }}
-        />
-      )}
 
       {composing && (
         <PostComposer

@@ -2,7 +2,7 @@
   "name": "kirukals",
   "productName": "Kirukals",
   "private": true,
-  "version": "1.9.5",
+  "version": "1.10.8",
   "description": "Write screenplays with industry-standard formatting, and plan the shoot from the same script.",
   "author": "Kirukals",
   "type": "module",
@@ -14,20 +14,28 @@
     "preview": "vite preview",
     "app": "vite preview --port 4173 --open",
     "desktop": "electron .",
-    "desktop:build": "node scripts/google-config.cjs && vite build --base ./ && electron-builder --win -c.directories.output=%TEMP%/kirukals-release",
+    "desktop:build": "vite build --base ./ && electron-builder --win -c.directories.output=%TEMP%/kirukals-release",
     "desktop:dir": "vite build --base ./ && electron-builder --win --dir -c.directories.output=%TEMP%/kirukals-release",
     "protect": "node scripts/protect.cjs",
-    "desktop:build:protected": "node scripts/google-config.cjs && vite build --base ./ && node scripts/protect.cjs && electron-builder --win -c.directories.output=%TEMP%/kirukals-release",
-    "test": "node test/offline.test.mjs && node test/net.test.mjs",
+    "desktop:build:protected": "vite build --base ./ && node scripts/protect.cjs && electron-builder --win -c.directories.output=%TEMP%/kirukals-release",
+    "test": "node --import ./test/extensions.mjs test/accounts.test.mjs && node --import ./test/extensions.mjs test/backup.test.mjs && node --import ./test/extensions.mjs test/writerduet.test.mjs && node --import ./test/extensions.mjs test/roundtrip.test.mjs",
     "test:perf": "electron test/perf.cjs",
     "test:smoke": "electron test/smoke.cjs",
+    "test:import": "electron test/import.cjs",
+    "test:highlight": "electron test/highlight.cjs",
+    "test:menu": "electron test/menu.cjs",
+    "test:notepad": "electron test/notepad.cjs",
+    "test:tabs": "electron test/tabs.cjs",
     "test:build": "vite build --base ./",
     "release": "node scripts/release.cjs",
     "desktop:build:mac": "npm run build && electron-builder --mac",
-    "icon": "electron scripts/make-ico.cjs"
+    "icon": "electron scripts/make-ico.cjs",
+    "test:formats": "node --import ./test/extensions.mjs test/formats.test.mjs",
+    "test:translate": "node --import ./test/extensions.mjs test/translate.test.mjs",
+    "test:selection": "node --import ./test/extensions.mjs test/selection.test.mjs",
+    "test:revisions": "node --import ./test/extensions.mjs test/revisions.test.mjs"
   },
   "dependencies": {
-    "@supabase/supabase-js": "^2.111.0",
     "electron-updater": "^6.8.9"
   },
   "devDependencies": {
@@ -58,6 +66,7 @@
     "files": [
       "dist/**/*",
       "electron/**/*",
+      "!electron/google-config.cjs",
       "!dist/downloads/**"
     ],
     "win": {
@@ -74,7 +83,7 @@
     "publish": [
       {
         "provider": "generic",
-        "url": "http://localhost:4173/downloads/"
+        "url": "https://kirukals.in/downloads/"
       }
     ],
     "nsis": {
@@ -88,14 +97,6 @@
       "deleteAppDataOnUninstall": false,
       "allowElevation": true
     },
-    "protocols": [
-      {
-        "name": "Kirukals",
-        "schemes": [
-          "kirukals"
-        ]
-      }
-    ],
     "mac": {
       "category": "public.app-category.productivity",
       "target": [
@@ -120,14 +121,6 @@
       "entitlements": "build/entitlements.mac.plist",
       "entitlementsInherit": "build/entitlements.mac.plist",
       "extendInfo": {
-        "CFBundleURLTypes": [
-          {
-            "CFBundleURLName": "Kirukals",
-            "CFBundleURLSchemes": [
-              "kirukals"
-            ]
-          }
-        ],
         "NSHumanReadableCopyright": "Kirukals"
       }
     },

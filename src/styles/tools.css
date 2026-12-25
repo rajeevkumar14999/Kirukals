@@ -1,0 +1,160 @@
+/* ------------------------------------------------------------------ *
+   AutoTranslate, and revisions and locked pages.
+ * ------------------------------------------------------------------ */
+
+.tr__bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+
+.tr__lang { display: flex; align-items: center; gap: 6px; margin-left: auto; }
+.tr__lang span { color: var(--text-dim); font-size: 12px; }
+.tr__lang select {
+  background: var(--bg-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  color: var(--text);
+  font: inherit;
+  padding: 6px 8px;
+}
+.tr__lang select:disabled { opacity: 0.5; }
+
+.tr__label { display: block; color: var(--text-dim); font-size: 12px; margin-bottom: 5px; }
+
+.tr__actions { display: flex; align-items: center; gap: 8px; }
+.tr__saved { margin-right: auto; color: var(--text-dim); font-size: 12px; }
+
+@media (max-width: 620px) {
+  .tr__lang { margin-left: 0; width: 100%; }
+}
+
+/* ------------------------------------------------------------------ *
+   AutoTranslate — was, and would be.
+ * ------------------------------------------------------------------ */
+
+.tr__done {
+  margin: 0 0 12px;
+  padding: 8px 10px;
+  border: 1px solid var(--accent);
+  border-radius: var(--radius);
+  color: var(--text);
+  font-size: 12px;
+}
+
+.tr__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 46vh;
+  overflow-y: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+/* Original above, translation below, so a long line of either is readable
+   rather than squeezed into half a dialog. */
+.tr__row {
+  display: grid;
+  grid-template-columns: 76px 1fr;
+  gap: 4px 10px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--line);
+}
+.tr__row:last-child { border-bottom: none; }
+.tr__row--bad { background: color-mix(in srgb, var(--danger) 8%, transparent); }
+
+.tr__pick { grid-row: span 2; display: flex; align-items: flex-start; gap: 6px; }
+.tr__type { color: var(--text-dim); font-size: 11px; text-transform: uppercase; }
+
+.tr__was {
+  margin: 0;
+  color: var(--text-dim);
+  font-family: var(--script-font);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.tr__now {
+  width: 100%;
+  background: var(--bg-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  color: var(--text);
+  font-family: var(--script-font);
+  font-size: 13px;
+  line-height: 1.45;
+  padding: 6px 8px;
+  resize: vertical;
+}
+.tr__now:focus { outline: none; border-color: var(--accent); }
+
+.tr__error { margin: 0; color: var(--danger); font-size: 12px; }
+
+@media (max-width: 620px) {
+  .tr__row { grid-template-columns: 1fr; }
+  .tr__pick { grid-row: auto; }
+}
+
+/* ------------------------------------------------------------------ *
+   Revisions and locked pages
+ * ------------------------------------------------------------------ */
+
+.rev { display: flex; flex-direction: column; gap: 14px; }
+
+/* A switch and what it does, on one line, with the words clickable. */
+.rev__switch {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  cursor: pointer;
+  line-height: 1.45;
+}
+.rev__switch input { margin-top: 2px; flex: none; }
+
+.rev__field { display: flex; align-items: center; gap: 10px; }
+.rev__field > span { color: var(--text-dim); font-size: 12px; }
+.rev__field select {
+  flex: 1;
+  max-width: 200px;
+  padding: 5px 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--panel);
+  color: var(--text);
+  font: inherit;
+}
+
+.rev__hint {
+  margin: -4px 0 0;
+  color: var(--text-dim);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.rev__rule { width: 100%; border: 0; border-top: 1px solid var(--line); margin: 2px 0; }
+
+/* One line per colour that has marks, so a writer can see what belongs to
+   which round and throw away a round at a time. */
+.rev__tally { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.rev__tally li {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  font-size: 13px;
+}
+.rev__tally li span:last-of-type { color: var(--text-dim); font-size: 12px; }
+.rev__tally li button { margin-left: auto; }
+
+.rev__swatch {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  border: 1px solid;
+  border-radius: 4px;
+}
