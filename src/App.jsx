@@ -2,6 +2,7 @@ import { useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, use
 import AdminPage from './components/AdminPage';
 import ProfilePage from './components/ProfilePage';
 import Dock from './components/Dock';
+import Notepad from './components/Notepad';
 import PadEditor from './components/PadEditor';
 import HelpDesk from './components/HelpDesk';
 import PasswordDialog from './components/PasswordDialog';
@@ -226,6 +227,8 @@ function ScriptApp({ session, onSignOut, onGuestExpired, onOpenAdmin, onOpenProf
   // Which document of this project is on the canvas: the script, the private
   // pad, or one the writer added.
   const [docView, setDocView] = useState('screenplay');
+  const [notepadOpen, setNotepadOpen] = useState(false);
+  const toggleNotepad = () => setNotepadOpen((o) => !o);
   // Which preproduction sheet is on the canvas, when that section is showing.
   const [ppSheet, setPpSheet] = useState('locations');
   const [backup, setBackup] = useState(() => backupState());
@@ -421,14 +424,22 @@ function ScriptApp({ session, onSignOut, onGuestExpired, onOpenAdmin, onOpenProf
 
   const openDocument = (doc.documents || []).find((d) => d.id === docView) || null;
 
-  const addDocument = (name) => {
+  const makeDocument = (name, body = '') => {
     const id = `d_${Date.now().toString(36)}`;
-    update((d) => ({ ...d, documents: [...(d.documents || []), { id, name, body: '' }] }));
-    setDocView(id);
+    update((d) => ({ ...d, documents: [...(d.documents || []), { id, name, body }] }), { aside: true });
+    return id;
   };
 
+  const addDocument = (name) => setDocView(makeDocument(name));
+
+  const renameDocument = (id, name) =>
+    update(
+      (d) => ({ ...d, documents: (d.documents || []).map((x) => (x.id === id ? { ...x, name } : x)) }),
+      { aside: true },
+    );
+
   const deleteDocument = (id) => {
-    update((d) => ({ ...d, documents: (d.documents || []).filter((x) => x.id !== id) }));
+    update((d) => ({ ...d, documents: (d.documents || []).filter((x) => x.id !== id) }), { aside: true });
     setDocView((v) => (v === id ? 'screenplay' : v));
   };
 
@@ -438,7 +449,7 @@ function ScriptApp({ session, onSignOut, onGuestExpired, onOpenAdmin, onOpenProf
         id === 'pad'
           ? { ...d, pad: body }
           : { ...d, documents: (d.documents || []).map((x) => (x.id === id ? { ...x, body } : x)) },
-      { coalesceKey: `doc:${id}` },
+      { aside: true },
     );
 
   /** Write the open script into the backup folder, and say so either way. */
@@ -895,7 +906,9 @@ function ScriptApp({ session, onSignOut, onGuestExpired, onOpenAdmin, onOpenProf
       const k = e.code === 'KeyT' ? 't'
         : e.code === 'KeyA' ? 'a'
           : e.code === 'KeyK' ? 'k'
-            : e.key.toLowerCase();
+            : e.code === 'KeyN' ? 'n'
+              : e.key.toLowerCase();
+      if (k === 'n') { e.preventDefault(); toggleNotepad(); }
       if (k === 't') { e.preventDefault(); setDialog('tagger'); }
       if (k === 'a') { e.preventDefault(); setDialog('alternates'); }
       if (k === 'k') { e.preventDefault(); togglePin(); }
@@ -1047,7 +1060,7 @@ function ScriptApp({ session, onSignOut, onGuestExpired, onOpenAdmin, onOpenProf
     onOpenProfile, onSignOut,
     onImport: pickImport,
     onHelp: () => window.dispatchEvent(new CustomEvent('kirukals:help')),
-    toggleLock: lockPaging,
+    toggleLock: lockPaging, notepadOpen, toggleNotepad,
   });
   useWindowMenu(menus);
 
@@ -1146,6 +1159,8 @@ function ScriptApp({ session, onSignOut, onGuestExpired, onOpenAdmin, onOpenProf
         onOpenAdmin={onOpenAdmin}
         onOpenProfile={onOpenProfile}
         unread={unread}
+        notepadOpen={notepadOpen}
+        onNotepad={toggleNotepad}
         subscription={FREE ? null : subscription}
         canInstall={canInstall && !isInstalled()}
         onInstall={install}
@@ -1307,6 +1322,8 @@ function ScriptApp({ session, onSignOut, onGuestExpired, onOpenAdmin, onOpenProf
             />
           ) : docView !== 'screenplay' ? (
             <PadEditor
+              key={docView}
+              id={`${doc.id}:${docView}`}
               title={docView === 'pad' ? 'Private Pad' : openDocument?.name || 'Document'}
               note={
                 docView === 'pad'
@@ -1468,6 +1485,23 @@ function ScriptApp({ session, onSignOut, onGuestExpired, onOpenAdmin, onOpenProf
           onClear={clearRevisions}
           onLock={lockPaging}
           onClose={() => setDialog(null)}
+        />
+      )}
+      {notepadOpen && (
+        <Notepad
+          // Another script's notes come with their own undo.
+          key={`notes-${doc.id}`}
+          name={doc.titlePage?.title || doc.name || 'Untitled'}
+          scriptId={doc.id}
+          notes={[{ id: 'pad', name: 'Private Pad', body: doc.pad || '' }, ...(doc.documents || [])]}
+          onChange={setDocumentBody}
+          onAdd={makeDocument}
+          onRename={renameDocument}
+          onDelete={deleteDocument}
+          look={prefs.notepad}
+          onLook={(patch) => setPrefs((p) => ({ ...p, notepad: { ...p.notepad, ...patch } }))}
+          onClose={() => setNotepadOpen(false)}
+          onNotice={setNotice}
         />
       )}
       {dialog === 'translate' && (

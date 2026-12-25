@@ -8,6 +8,7 @@
 const PATHS = {
   script: 'M6 3h9l4 4v14H6zM14 3v5h5M9 12h7M9 16h7',
   pad: 'M4 20l1-4L16.5 4.5a2.1 2.1 0 0 1 3 3L8 19zM14.5 6.5l3 3',
+  notepad: 'M5 5h14v16H5zM9 3v4M15 3v4M8.5 11h7M8.5 14.5h7M8.5 18h4',
   title: 'M5 3h14v18H5zM9 9h6M10 12h4M10.5 17h3',
   add: 'M12 5v14M5 12h14',
   import: 'M12 3v12M7.5 10.5L12 15l4.5-4.5M4 17v4h16v-4',

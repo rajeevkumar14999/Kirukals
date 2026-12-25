@@ -33,6 +33,8 @@ export default function TopBar({
   onOpenAdmin,
   onOpenProfile,
   unread,
+  notepadOpen,
+  onNotepad,
   subscription,
   trialMs,
   canInstall,
@@ -148,6 +150,15 @@ export default function TopBar({
             Install
           </button>
         )}
+        <button
+          className={`bell${notepadOpen ? ' is-on' : ''}`}
+          onClick={onNotepad}
+          aria-pressed={notepadOpen}
+          title="Notepad (Ctrl+Alt+N)"
+          aria-label="Notepad"
+        >
+          <Icon name="notepad" />
+        </button>
         <button
           className="bell"
           onClick={() => onOpenProfile(unread ? 'alerts' : 'board')}

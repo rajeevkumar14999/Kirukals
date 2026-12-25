@@ -24,6 +24,7 @@
     "test:import": "electron test/import.cjs",
     "test:highlight": "electron test/highlight.cjs",
     "test:menu": "electron test/menu.cjs",
+    "test:notepad": "electron test/notepad.cjs",
     "test:tabs": "electron test/tabs.cjs",
     "test:build": "vite build --base ./",
     "release": "node scripts/release.cjs",
