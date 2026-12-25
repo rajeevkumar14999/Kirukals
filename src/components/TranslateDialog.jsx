@@ -3,7 +3,7 @@ import { Modal } from './Dialogs';
 import { TYPES } from '../screenplay/elements';
 import { TARGETS, linesToOffer, sceneRange, scenes } from '../screenplay/translate';
 import { isConfigured, provider, translateAll } from '../screenplay/translator';
-import '../styles/voice.css';
+import '../styles/tools.css';
 
 /**
  * AutoTranslate — the dialogue and the action, in another language.
@@ -117,8 +117,8 @@ export default function TranslateDialog({ doc, active, onApply, onClose }) {
 
   return (
     <Modal title="AutoTranslate" wide onClose={onClose}>
-      <div className="voice__bar">
-        <label className="voice__lang">
+      <div className="tr__bar">
+        <label className="tr__lang">
           <span>Translate</span>
           <select value={scope} onChange={(e) => setScope(e.target.value)} disabled={busy}>
             <option value="line" disabled={!active?.id}>This line</option>
@@ -128,7 +128,7 @@ export default function TranslateDialog({ doc, active, onApply, onClose }) {
         </label>
 
         {scope === 'scene' && (
-          <label className="voice__lang">
+          <label className="tr__lang">
             <span>Scene</span>
             <select value={sceneId || ''} onChange={(e) => setSceneId(e.target.value)} disabled={busy}>
               {list.map((s) => (
@@ -138,7 +138,7 @@ export default function TranslateDialog({ doc, active, onApply, onClose }) {
           </label>
         )}
 
-        <label className="voice__lang">
+        <label className="tr__lang">
           <span>Into</span>
           <select value={target} onChange={(e) => setTarget(e.target.value)} disabled={busy}>
             {TARGETS.map((t) => (
@@ -152,7 +152,7 @@ export default function TranslateDialog({ doc, active, onApply, onClose }) {
         </button>
       </div>
 
-      {notice && <p className="voice__done" role="status">{notice}</p>}
+      {notice && <p className="tr__done" role="status">{notice}</p>}
 
       {!lines.length && (
         <p className="hint">
@@ -162,7 +162,7 @@ export default function TranslateDialog({ doc, active, onApply, onClose }) {
 
       {draft.size > 0 || failed.size > 0 ? (
         <>
-          <p className="voice__label">
+          <p className="tr__label">
             What each line would say. Correct anything, untick anything, then apply.
           </p>
           <ul className="tr__list">
@@ -198,8 +198,8 @@ export default function TranslateDialog({ doc, active, onApply, onClose }) {
             })}
           </ul>
 
-          <div className="modal__actions voice__actions">
-            <span className="voice__saved">
+          <div className="modal__actions tr__actions">
+            <span className="tr__saved">
               {chosen.size} of {draft.size} chosen
             </span>
             <button className="btn" onClick={() => setChosen(new Set(draft.keys()))}>All</button>

@@ -1,8 +1,7 @@
 /**
  * The translation services, and the one call the app makes into them.
  *
- * Kept apart from the choosing and the applying next door for the same reason
- * the speech engines are kept apart from the dictation arithmetic: everything
+ * Kept apart from the choosing and the applying next door because everything
  * here needs a network and a configured endpoint, and nothing here can be
  * checked by a test. What *can* be checked lives in `translate.js`, which has
  * no idea any of this exists.

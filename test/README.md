@@ -28,6 +28,10 @@ a time, because each wants the window to itself.
 |---|---|
 | `accounts.test.mjs` | Do accounts work with no server, and can older ones still reach their scripts? |
 | `backup.test.mjs` | Does an external backup write the script and its pictures? |
+| `highlight.cjs` | Does a right click highlight what is selected, and does the colour stay with the words? |
+| `menu.cjs` | Does the menu Alt brings up hold the app's own commands, and run them? |
+| `tabs.cjs` | Can projects be switched between tabs without losing a word, or each other's undo? |
+| `roundtrip.test.mjs` | Does a backup file bring back the whole script, not just its words? |
 | `writerduet.test.mjs` | Does a WriterDuet file, which is only a list of edits, come back as its script? |
 | `perf.cjs` | How long does a keystroke take in a long script? |
 | `profile.cjs` | Where does that time go? |

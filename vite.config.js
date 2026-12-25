@@ -14,7 +14,7 @@ export default defineConfig({
     /**
      * Kirukals installs as an app and runs with no network at all: the scripts,
      * the accounts and the community board are already local, so precaching the
-     * build is the whole job. Only a dictation or translation service, if one
+     * build is the whole job. Only a translation service, if one
      * is configured, needs the internet.
      */
     VitePWA({

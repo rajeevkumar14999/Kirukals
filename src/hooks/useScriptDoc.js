@@ -79,10 +79,15 @@ export function useScriptDoc(initialDoc) {
     });
   }, []);
 
-  // Replace the document wholesale (open / import / new) and clear history.
-  const reset = useCallback((newDoc) => {
-    past.current = [];
-    future.current = [];
+  /** The undo history as it stands, to hand back to `reset` later. */
+  const takeHistory = useCallback(() => ({ past: past.current, future: future.current }), []);
+
+  // Replace the document wholesale (open / import / new). Its history starts
+  // empty, unless this is a script being come back to with its own.
+  const reset = useCallback((newDoc, history) => {
+    past.current = history?.past || [];
+    future.current = history?.future || [];
+    caret.current = null;
     lastKey.current = null;
     runChars.current = 0;
     setDocState(newDoc);
@@ -133,6 +138,7 @@ export function useScriptDoc(initialDoc) {
     update,
     noteCaret,
     reset,
+    takeHistory,
     undo,
     redo,
     canUndo: past.current.length > 0,

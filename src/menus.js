@@ -155,7 +155,6 @@ export function buildMenus(ctx) {
         { label: 'Shorten document…', run: () => setDialog('shorten') },
         { label: 'Word count', run: () => setDialog('wordcount') },
         { sep: true },
-        { label: 'Voice Studio…', keys: 'Ctrl+Alt+V', run: () => setDialog('voice') },
         { label: 'AutoTranslate…', run: () => setDialog('translate') },
         { label: 'ReadAloud…', run: () => setDialog('readaloud') },
         { label: 'Writing schedule…', run: () => setDialog('schedule') },

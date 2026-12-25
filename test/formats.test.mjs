@@ -9,7 +9,7 @@
  *
  *     node test/formats.test.mjs
  */
-import { toFountain, fromFountain, toFdx, fromFdx, toPlainText } from '../src/screenplay/formats.js';
+import { toFountain, fromFountain, toFdx, fromFdx, toPlainText, printHtml } from '../src/screenplay/formats.js';
 
 let failed = 0;
 const ok = (c, l) => { if (!c) failed++; console.log((c ? '  ok   ' : '  FAIL ') + l); };
@@ -114,6 +114,15 @@ console.log('\nAwkward things\n');
   if (typeof DOMParser !== 'undefined') {
     const back = fromFdx(xml);
     eq(textOf(back), textOf(nasty), 'and the awkward characters come back exactly as typed');
+  }
+
+  /* A highlight is a note to whoever is working on the script, not part of it. */
+  {
+    const clean = { ...script, elements: script.elements.map((el) => ({ ...el, styles: [] })) };
+    const lit = { ...script, elements: script.elements.map((el) => ({ ...el, styles: [{ from: 0, to: el.text.length, kind: 'hl-yellow' }] })) };
+    ok(toFountain(lit) === toFountain(clean), 'highlights are left out of Fountain');
+    ok(toFdx(lit) === toFdx(clean), 'and of Final Draft');
+    ok(printHtml(lit) === printHtml(clean), 'and of print and PDF');
   }
 
   /* An empty script should not throw on the way out. */

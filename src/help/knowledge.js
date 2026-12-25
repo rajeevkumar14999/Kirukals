@@ -22,6 +22,13 @@ export const TOPICS = [
     keys: ['Ctrl+1 Scene heading', 'Ctrl+2 Action', 'Ctrl+3 Character', 'Ctrl+4 Parenthetical', 'Ctrl+5 Dialogue', 'Ctrl+6 Transition'],
   },
   {
+    id: 'highlight',
+    q: 'How do I highlight text?',
+    keywords: ['highlight', 'highlighter', 'colour', 'color', 'mark', 'right click'],
+    a: 'Select the words, right-click them and pick a colour. **Remove highlight** in the same menu takes it off.\n\nHighlights are for you: they stay with the words as you edit, and are left out of print, PDF, Fountain and Final Draft.',
+    where: 'Right-click on the page',
+  },
+  {
     id: 'emphasis',
     q: 'How do I make text bold or italic?',
     keywords: ['bold', 'italic', 'underline', 'emphasis', 'style', 'format text'],
@@ -157,10 +164,18 @@ export const TOPICS = [
     where: 'Menu → Download for Windows',
   },
   {
+    id: 'tabs',
+    q: 'Can I have several projects open at once?',
+    keywords: ['tab', 'tabs', 'multiple', 'several', 'projects', 'switch', 'open'],
+    a: 'Yes. Each open project has a tab under the top bar. Click one to switch, or press **+** to open or create another. In the desktop app, **Ctrl+Tab** goes to the next one.\n\nA project is saved before you leave it, and it comes back with the same place on the page and its own undo history. Closing a tab deletes nothing: the script stays in your Portfolio.',
+    keys: ['Ctrl+Tab'],
+    where: 'Under the top bar',
+  },
+  {
     id: 'offline',
     q: 'Does it work offline?',
     keywords: ['offline', 'internet', 'install', 'desktop', 'app', 'pwa', 'no connection'],
-    a: 'Yes. Everything except opening a map, checking for updates, and dictation or translation through an online service works with no connection at all.\n\nTo install it as a desktop app, use the browser menu → **Apps → Install this site as an app**. It then opens in its own window and keeps working on a train.',
+    a: 'Yes. Everything except opening a map, checking for updates, and translation through an online service works with no connection at all.\n\nTo install it as a desktop app, use the browser menu → **Apps → Install this site as an app**. It then opens in its own window and keeps working on a train.',
   },
   {
     id: 'update',

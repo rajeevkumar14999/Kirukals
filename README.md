@@ -35,7 +35,7 @@ never lands on a browser error page.
 
 **What works offline:** accounts, guest mode, writing, pagination, the community
 board, import and export, and PDF printing. Only opening a map, checking for
-updates, and any dictation or translation service you configure use the network.
+updates, and any translation service you configure use the network.
 
 **Where the writing lives:** in the browser profile's storage for that origin,
 which the installed app shares. It is not a file on disk you can copy, so treat

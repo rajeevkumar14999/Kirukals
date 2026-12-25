@@ -7,6 +7,7 @@ let scope = 'guest';
 
 const INDEX_KEY = () => `kirukals.index.${scope}`;
 const DOC_KEY = (id) => `kirukals.doc.${scope}.${id}`;
+const TABS_KEY = () => `kirukals.tabs.${scope}`;
 const PREFS_KEY = 'kirukals.prefs';
 
 const LEGACY_INDEX = 'kirukals.index';
@@ -50,6 +51,7 @@ export function clearScope(uid) {
   scope = uid || 'guest';
   for (const entry of loadIndex()) localStorage.removeItem(DOC_KEY(entry.id));
   localStorage.removeItem(INDEX_KEY());
+  localStorage.removeItem(TABS_KEY());
   scope = prev;
 }
 
@@ -137,6 +139,24 @@ export function loadIndex() {
 
 function saveIndex(list) {
   write(INDEX_KEY(), JSON.stringify(list));
+}
+
+/** The scripts that were open in tabs, in order, less any deleted since. */
+export function loadTabs() {
+  try {
+    const known = new Set(loadIndex().map((d) => d.id));
+    return [...new Set(JSON.parse(localStorage.getItem(TABS_KEY())))].filter((id) => known.has(id));
+  } catch {
+    return [];
+  }
+}
+
+export function saveTabs(ids) {
+  try {
+    write(TABS_KEY(), JSON.stringify(ids));
+  } catch {
+    // Which tabs were open is not worth interrupting anyone over.
+  }
 }
 
 export function loadDoc(id) {

@@ -59,11 +59,8 @@
 }
 
 .menubar__title,
-.slate__mic,
 .bell { transition: background-color 0.12s, border-color 0.12s, color 0.12s; }
-.slate__mic svg,
 .avatar { transition: transform 0.18s var(--ease), filter 0.12s; }
-.slate__mic:hover svg { transform: scale(1.14); }
 .avatar:hover { transform: scale(1.06); }
 
 .menubar__list,
@@ -84,7 +81,7 @@
 @media (prefers-reduced-motion: reduce) {
   .dock__lamp, .dock__item svg, .dock__clap, .dock__icon, .dock__badge,
   .sidebar__head h2, .sidebar__body > *, .menupanel,
-  .topbar__saved.is-saved::before, .slate__mic svg, .avatar,
+  .topbar__saved.is-saved::before, .avatar,
   .menubar__list, .menu__list, .modal-backdrop, .modal, .notice, .helpdesk {
     animation: none !important;
     transition: none !important;

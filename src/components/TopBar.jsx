@@ -22,8 +22,6 @@ export default function TopBar({
   onTitlePage,
   menus,
   onFind,
-  onComment,
-  onVoice,
   onWatermark,
   onNewScript,
   onShortcuts,
@@ -87,17 +85,6 @@ export default function TopBar({
             </option>
           ))}
         </select>
-
-        {/* Dictation sits beside the element type because that is what it
-            writes into: the line you are on, as the type you are in. */}
-        <button
-          className="slate__mic"
-          onClick={onVoice}
-          title="Voice Studio — dictate into the script (Ctrl+Alt+V)"
-          aria-label="Voice Studio — dictate into the script"
-        >
-          <Icon name="mic" />
-        </button>
       </div>
 
       <div className="topbar__right">

@@ -1,0 +1,77 @@
+/* The open projects, between the top bar and the page. */
+
+.ptabs {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: stretch;
+  height: 34px;
+  background: var(--bar-rail);
+  border-bottom: 1px solid var(--line);
+}
+.ptabs ul {
+  display: flex;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.ptabs ul::-webkit-scrollbar { display: none; }
+.ptabs li {
+  position: relative;
+  flex: 0 1 200px;
+  min-width: 116px;
+  display: flex;
+  align-items: center;
+  border-right: 1px solid var(--line);
+  color: var(--text-dim);
+}
+.ptabs li:hover { background: var(--hover); color: var(--text); }
+.ptabs li.is-on { background: var(--bar); color: var(--text); }
+.ptabs li.is-on::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: 2px;
+  background: var(--accent);
+}
+.ptabs button {
+  background: none;
+  border: 0;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+}
+.ptabs__name {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 100%;
+  padding: 0 4px 0 14px;
+  font-size: 13px;
+  text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ptabs__close {
+  flex: 0 0 auto;
+  width: 20px; height: 20px;
+  margin-right: 6px;
+  padding: 0;
+  border-radius: 5px;
+  font-size: 10px;
+  line-height: 1;
+  opacity: 0;
+}
+.ptabs li:is(:hover, .is-on, :focus-within) .ptabs__close { opacity: 0.75; }
+.ptabs .ptabs__close:hover { background: var(--lit); opacity: 1; }
+.ptabs__add {
+  flex: 0 0 auto;
+  width: 36px;
+  font-size: 18px;
+  line-height: 1;
+}
+.ptabs button.ptabs__add { color: var(--text-dim); }
+.ptabs button.ptabs__add:hover { background: var(--hover); color: var(--text); }
+.ptabs button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }

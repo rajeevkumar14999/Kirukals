@@ -1,6 +1,6 @@
 import { memo, useLayoutEffect, useRef } from 'react';
 import { TYPES } from '../screenplay/elements';
-import { toHtml } from '../screenplay/markup';
+import { highlightHtml, toHtml } from '../screenplay/markup';
 
 function ElementRow({
   element,
@@ -48,6 +48,7 @@ function ElementRow({
     return () => registerRef(element.id, null);
   }, [element.id, registerRef]);
 
+  const highlights = highlightHtml(element.text, element.styles);
   const shared = { textAlign: cfg.align, fontWeight: cfg.bold ? 700 : 400 };
 
   return (
@@ -86,6 +87,9 @@ function ElementRow({
         the markers are dimmed rather than hidden.
       */}
       <div className="row__stack">
+        {highlights && (
+          <div className="row__highlight" style={shared} aria-hidden="true" dangerouslySetInnerHTML={{ __html: highlights }} />
+        )}
         {selFrom !== undefined && selTo !== undefined && (
           /*
             The highlight, drawn underneath the text in the same metrics, so

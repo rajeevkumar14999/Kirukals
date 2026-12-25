@@ -24,7 +24,6 @@ const PATHS = {
   plan: 'M4 5h16v16H4zM4 10h16M8 3v4M16 3v4',
   budget: 'M3 7h18v12H3zM3 11h18M7 15h4',
   deck: 'M3 4h18v12H3zM12 16v4M8 20h8M10 8l4 2-4 2z',
-  mic: 'M12 3a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3zM5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21',
 };
 
 export default function Icon({ name }) {

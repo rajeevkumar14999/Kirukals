@@ -1,4 +1,5 @@
-import { makeElement } from './elements';
+import { TYPES, makeElement } from './elements';
+import { normaliseElement } from './markup';
 import { fromFdx, fromFountain } from './formats';
 import { fromWriterDuet, isWriterDuet } from './writerduet';
 
@@ -479,11 +480,16 @@ async function parseBytes(bytes, filename, notes) {
     } catch {
       throw new Error('this looks like JSON but does not parse');
     }
-    // Our own backup round-trips exactly.
+    // Our own backup round-trips exactly: the lines with their ids, which pins,
+    // shots and comments point at, and everything kept beside them. What it was
+    // called and when it was saved belong to the copy being made of it.
     if (Array.isArray(doc?.elements)) {
+      const { id: _id, name: _name, createdAt: _made, updatedAt: _saved, titlePage, elements, ...rest } = doc;
       return {
-        titlePage: doc.titlePage || {},
-        elements: doc.elements.map((el) => makeElement(el.type, el.text)),
+        titlePage: titlePage || {},
+        elements: elements.map((el) =>
+          normaliseElement({ ...makeElement(), ...el, type: TYPES[el?.type] ? el.type : 'action', text: String(el?.text ?? '') })),
+        rest,
       };
     }
     if (isWriterDuet(doc)) return fromWriterDuet(doc, notes);

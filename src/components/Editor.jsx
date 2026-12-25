@@ -10,7 +10,8 @@ import {
   makeElement,
   nextTypeAfterEnter,
 } from '../screenplay/elements';
-import { remap, toggleStyle } from '../screenplay/markup';
+import { isHighlighted, remap, setHighlight, toggleStyle } from '../screenplay/markup';
+import HighlightMenu from './HighlightMenu';
 import { canPair, groupDual } from '../screenplay/dual';
 import { suggestFor } from '../screenplay/suggest';
 import {
@@ -139,7 +140,7 @@ export default function Editor({
     const len = node.value.length;
     const pos = req.pos === 'end' ? len : req.pos === 'start' ? 0 : Math.min(req.pos, len);
     node.setSelectionRange(pos, pos);
-    node.scrollIntoView({ block: req.block || 'nearest' });
+    if (req.block !== 'none') node.scrollIntoView({ block: req.block || 'nearest' });
   });
 
   // Jump requests from the scene navigator / search results.
@@ -157,6 +158,9 @@ export default function Editor({
       line is usually the one already in front of them, and scrolling it to
       the middle of the screen on every Ctrl+Z makes the page lurch under
       somebody who was only fixing a word.
+
+      'none' is for coming back to a script in another tab: the page has
+      already been put where it was, which need not be where the caret is.
     */
     const block = jump.scroll || 'center';
     const smooth = block === 'center';
@@ -167,7 +171,7 @@ export default function Editor({
       // No offset means "put it back where it was", not "put it at the start".
       const where = jump.pos ?? node.value.length;
       node.setSelectionRange(where, where);
-      node.scrollIntoView(smooth ? { block, behavior: 'smooth' } : { block });
+      if (block !== 'none') node.scrollIntoView(smooth ? { block, behavior: 'smooth' } : { block });
       return;
     }
     // That page is not built yet. Marking it active builds it on the next
@@ -524,6 +528,14 @@ export default function Editor({
     const start = pointAt(e.clientX, e.clientY);
     if (!start) return;
 
+    // Only the first button selects and drags. A right click on what is
+    // selected has to leave it alone, because the menu is about it.
+    if (e.button !== 0) {
+      if (insideSelection(start)) e.preventDefault();
+      else if (e.button === 2) setSel(null);
+      return;
+    }
+
     if (e.shiftKey) {
       // Shift+click extends from where the caret already is, as it does
       // everywhere else.
@@ -613,6 +625,50 @@ export default function Editor({
     setElements(done.elements);
     setSel(null);
     focusAt(done.caret.id, done.caret.pos);
+  };
+
+  /* ------------- the right-click menu ------------- */
+
+  // Open over { x, y }, about these ranges: [{ id, from, to }].
+  const [marking, setMarking] = useState(null);
+  const closeMarking = useCallback(() => setMarking(null), []);
+
+  /**
+   * A right click is about what is selected. With nothing selected there is
+   * nothing to highlight, so it is left alone.
+   */
+  const onPageContextMenu = (e) => {
+    const ta = e.target.closest?.('.row__input');
+    if (!ta) return;
+    const id = [...refs.current].find(([, n]) => n === ta)?.[0];
+    const el = elements[indexOf.get(id)];
+    if (!el) return;
+
+    const across = multi && insideSelection(pointAt(e.clientX, e.clientY));
+    const { selectionStart: from, selectionEnd: to } = ta;
+    let ranges;
+    if (across) {
+      ranges = elements.flatMap((x, i) => {
+        const r = rangeIn(elements, sel, i);
+        return r && r[1] > r[0] ? [{ id: x.id, from: r[0], to: r[1] }] : [];
+      });
+    } else if (to > from) ranges = [{ id, from, to }];
+    if (!ranges?.length) return;
+    e.preventDefault();
+    setMarking({ x: e.clientX, y: e.clientY, ranges });
+  };
+
+  const highlight = (kind) => {
+    const by = new Map(marking.ranges.map((r) => [r.id, r]));
+    setElements((els) => els.map((el) => {
+      const r = by.get(el.id);
+      return r ? { ...el, styles: setHighlight(el.styles, r.from, r.to, kind) } : el;
+    }));
+    // Let go of the selection, whose own colour would be covering the new one.
+    const last = marking.ranges[marking.ranges.length - 1];
+    setSel(null);
+    focusAt(last.id, last.to);
+    setMarking(null);
   };
 
   /* ------------- dragging a scene ------------- */
@@ -723,9 +779,12 @@ export default function Editor({
       const canvas = page.closest('.canvas');
       const desk = canvas ? (b.left - canvas.getBoundingClientRect().left) / z : 0;
       const width = 264;
+      const beside = desk > width + 12;
       setThreadBox({
-        top: (a.top - b.top) / z - 8,
-        left: desk > width + 12 ? -(width + 12) : 6,
+        // Tucked in, it goes under the line: the words have to stay in sight
+        // while somebody is suggesting better ones.
+        top: beside ? (a.top - b.top) / z - 8 : (a.bottom - b.top) / z + 8,
+        left: beside ? -(width + 12) : 6,
       });
     };
     place();
@@ -1106,6 +1165,7 @@ export default function Editor({
         onMouseMove={onPageMouseMove}
         onMouseUp={endDrag}
         onMouseLeave={endDrag}
+        onContextMenu={onPageContextMenu}
       >
         {sheets.map((ids, pageIndex) => (
           <section
@@ -1185,6 +1245,18 @@ export default function Editor({
             })()}
           </section>
         ))}
+
+        {marking && (
+          <HighlightMenu
+            at={marking}
+            marked={marking.ranges.some((r) => isHighlighted(elements[indexOf.get(r.id)]?.styles, r.from, r.to))}
+            onPick={highlight}
+            // The browser's own, so the page's copying does what Ctrl+C does.
+            onCopy={() => { document.execCommand('copy'); setMarking(null); }}
+            onCut={() => { document.execCommand('cut'); setMarking(null); }}
+            onClose={closeMarking}
+          />
+        )}
 
         {thread && threadBox && (
           <CommentThread

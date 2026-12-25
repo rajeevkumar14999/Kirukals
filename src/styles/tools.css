@@ -1,23 +1,8 @@
 /* ------------------------------------------------------------------ *
-   Voice Studio — dictation into the open script.
-   Same tokens, same buttons, same spacing as the rest of the app; the
-   only new shape is the microphone, which has to be findable at a glance.
+   AutoTranslate, and revisions and locked pages.
  * ------------------------------------------------------------------ */
 
-.voice__target {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  padding: 10px 12px;
-  background: var(--bg-3);
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  margin-bottom: 14px;
-}
-.voice__target b { font-size: 13px; }
-.voice__target span { color: var(--text-dim); font-size: 12px; }
-
-.voice__bar {
+.tr__bar {
   display: flex;
   align-items: center;
   gap: 12px;
@@ -25,62 +10,9 @@
   margin-bottom: 12px;
 }
 
-.voice__mic {
-  width: 46px;
-  height: 46px;
-  flex: none;
-  border-radius: 50%;
-  border: 1px solid var(--line);
-  background: var(--bg-3);
-  color: var(--text);
-  font-size: 18px;
-  line-height: 1;
-  cursor: pointer;
-}
-.voice__mic:hover { border-color: var(--accent); }
-.voice__mic.is-live {
-  background: var(--accent);
-  color: var(--accent-ink);
-  border-color: var(--accent);
-  animation: voice-pulse 1.6s ease-out infinite;
-}
-
-/* The ring says "this is on" from across the room. Anyone who has asked not
-   to be moved at gets the colour and no motion. */
-@keyframes voice-pulse {
-  0% { box-shadow: 0 0 0 0 rgba(232, 176, 75, 0.45); }
-  70% { box-shadow: 0 0 0 12px rgba(232, 176, 75, 0); }
-  100% { box-shadow: 0 0 0 0 rgba(232, 176, 75, 0); }
-}
-@media (prefers-reduced-motion: reduce) {
-  .voice__mic.is-live { animation: none; }
-}
-
-.voice__status {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  font-size: 13px;
-  color: var(--text-dim);
-}
-.voice__status em { font-style: normal; font-variant-numeric: tabular-nums; }
-.voice__status--listening { color: var(--text); }
-
-.voice__dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--text-dim);
-  flex: none;
-}
-.voice__status--listening .voice__dot { background: var(--accent); }
-.voice__status--paused .voice__dot { background: var(--line); border: 1px solid var(--text-dim); }
-
-.voice__controls { display: flex; gap: 6px; }
-
-.voice__lang { display: flex; align-items: center; gap: 6px; margin-left: auto; }
-.voice__lang span { color: var(--text-dim); font-size: 12px; }
-.voice__lang select {
+.tr__lang { display: flex; align-items: center; gap: 6px; margin-left: auto; }
+.tr__lang span { color: var(--text-dim); font-size: 12px; }
+.tr__lang select {
   background: var(--bg-3);
   border: 1px solid var(--line);
   border-radius: var(--radius);
@@ -88,66 +20,22 @@
   font: inherit;
   padding: 6px 8px;
 }
-.voice__lang select:disabled { opacity: 0.5; }
+.tr__lang select:disabled { opacity: 0.5; }
 
-.voice__error {
-  margin: 0 0 12px;
-  padding: 8px 10px;
-  border: 1px solid var(--danger);
-  border-radius: var(--radius);
-  color: var(--danger);
-  font-size: 12px;
-}
+.tr__label { display: block; color: var(--text-dim); font-size: 12px; margin-bottom: 5px; }
 
-.voice__label { display: block; color: var(--text-dim); font-size: 12px; margin-bottom: 5px; }
-
-.voice__box { position: relative; }
-
-/* Dictated text is script text, so it is shown in the script's own face —
-   what you read here is what the page will read like. */
-.voice__text {
-  width: 100%;
-  min-height: 170px;
-  background: var(--bg-3);
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  color: var(--text);
-  font-family: var(--script-font);
-  font-size: 14px;
-  line-height: 1.5;
-  padding: 10px 12px;
-  resize: vertical;
-}
-.voice__text:focus { outline: none; border-color: var(--accent); }
-
-/* What is being heard this second, not yet settled on and not yet text. */
-.voice__interim {
-  position: absolute;
-  left: 12px;
-  right: 12px;
-  bottom: 10px;
-  color: var(--text-dim);
-  font-family: var(--script-font);
-  font-size: 13px;
-  font-style: italic;
-  pointer-events: none;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.voice__actions { display: flex; align-items: center; gap: 8px; }
-.voice__saved { margin-right: auto; color: var(--text-dim); font-size: 12px; }
+.tr__actions { display: flex; align-items: center; gap: 8px; }
+.tr__saved { margin-right: auto; color: var(--text-dim); font-size: 12px; }
 
 @media (max-width: 620px) {
-  .voice__lang { margin-left: 0; width: 100%; }
+  .tr__lang { margin-left: 0; width: 100%; }
 }
 
 /* ------------------------------------------------------------------ *
    AutoTranslate — was, and would be.
  * ------------------------------------------------------------------ */
 
-.voice__done {
+.tr__done {
   margin: 0 0 12px;
   padding: 8px 10px;
   border: 1px solid var(--accent);

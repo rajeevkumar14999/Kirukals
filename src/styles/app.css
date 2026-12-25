@@ -118,8 +118,7 @@ body {
 .pagecount b { color: var(--text); }
 .pagecount i { color: var(--text-dim); font-style: normal; padding: 0 3px; }
 
-/* What the next line will be, and the microphone that writes into it: one
-   control, because they answer one question. */
+/* What the next line will be. */
 .topbar__center.slate {
   gap: 0;
   height: 34px;
@@ -134,7 +133,7 @@ body {
   padding: 0 6px 0 10px;
   background: transparent;
   border: 0;
-  border-radius: 7px 0 0 7px;
+  border-radius: 7px;
   font-family: var(--script-font);
   font-size: 13px;
   font-weight: 700;
@@ -142,19 +141,6 @@ body {
 }
 /* The open list is drawn by the system, which needs a solid colour of its own. */
 .slate .type-select option { background: var(--bg-2); color: var(--text); }
-.slate__mic {
-  display: grid;
-  place-items: center;
-  width: 36px; height: 100%;
-  background: none;
-  border: 0;
-  border-left: 1px solid var(--line);
-  border-radius: 0 7px 7px 0;
-  color: var(--text-dim);
-  cursor: pointer;
-}
-.slate__mic:hover { background: var(--lit); color: var(--text); }
-
 /* Every control in the bars shows where the keyboard is, in the same way. */
 .topbar :is(button, select):focus-visible,
 .dock button:focus-visible,
@@ -665,7 +651,7 @@ body {
 /* The bubble in the margin, the only sign of a note when the panel is shut. */
 .row__comment {
   position: absolute;
-  top: -2px; left: -34px;
+  top: -2px; right: calc(100% + 16px);
   display: flex;
   align-items: center;
   gap: 2px;
@@ -1196,8 +1182,6 @@ kbd {
   font-size: 13px;
   line-height: 1.5;
 }
-
-/* The dictation button, beside the element type it writes into. */
 
 /* ------------------------------------------------------------------ *
    A selection that crosses lines.

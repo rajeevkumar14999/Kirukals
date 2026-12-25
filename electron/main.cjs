@@ -2,6 +2,7 @@ const { app, BrowserWindow, shell, Menu, ipcMain, dialog } = require('electron')
 const path = require('node:path');
 const fs = require('node:fs');
 const { autoUpdater } = require('electron-updater');
+const { setUpMenus } = require('./menu.cjs');
 
 /**
  * Kirukals as a desktop application.
@@ -180,14 +181,12 @@ function createWindow() {
   /**
    * What the page inside is allowed to ask the machine for.
    *
-   * One thing: the microphone, and only for dictation. Everything else a web
-   * page can request — the camera, the location, notifications — is refused
-   * outright, because nothing in this app has any use for them and a window
-   * that grants what it is asked is how an app ends up with a permission
-   * nobody chose to give it.
+   * Nothing. The microphone, the camera, the location, notifications: no part
+   * of this app has any use for them, and a window that grants what it is
+   * asked is how an app ends up with a permission nobody chose to give it.
    */
-  win.webContents.session.setPermissionRequestHandler((_contents, permission, done) => {
-    done(permission === 'media' || permission === 'audioCapture');
+  win.webContents.session.setPermissionRequestHandler((_contents, _permission, done) => {
+    done(false);
   });
 
   // Deliberately not maximised yet: maximize() makes a hidden window visible,
@@ -404,8 +403,8 @@ if (!app.requestSingleInstanceLock()) {
   });
 
   app.whenReady().then(() => {
-    // The menu bar is hidden; the app has its own. Keep the accelerators that
-    // a window needs — copy, paste, print, quit — and nothing else.
+    // The menu bar is hidden until Alt is pressed. This is what it holds until
+    // the editor opens and sends its own menus; see menu.cjs.
     Menu.setApplicationMenu(
       Menu.buildFromTemplate([
         {
@@ -427,6 +426,8 @@ if (!app.requestSingleInstanceLock()) {
         },
       ]),
     );
+
+    setUpMenus();
 
     createSplash();
     createWindow();

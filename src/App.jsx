@@ -1,4 +1,4 @@
-import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import AdminPage from './components/AdminPage';
 import ProfilePage from './components/ProfilePage';
 import Dock from './components/Dock';
@@ -36,10 +36,8 @@ import ChatToasts from './components/ChatToasts';
 import SettingsDialog from './components/SettingsDialog';
 import AuthPage from './components/AuthPage';
 import Editor from './components/Editor';
-import VoiceStudio from './components/VoiceStudio';
 import TranslateDialog from './components/TranslateDialog';
 import RevisionsDialog from './components/RevisionsDialog';
-import { insertSpoken } from './screenplay/dictation';
 import { applyTranslations } from './screenplay/translate';
 import Sidebar from './components/Sidebar';
 import TopBar from './components/TopBar';
@@ -59,7 +57,9 @@ import { applyPendingUpdate, dismissUpdate, onUpdateReady, updatePending } from 
 // Read once by the sign-in page to explain why a guest was thrown out.
 export const GUEST_EXPIRED_FLAG = 'kirukals.guestExpired';
 import { FindReplaceDialog, ShortcutsDialog, TitlePageDialog, WatermarkDialog } from './components/Dialogs';
+import ProjectTabs from './components/ProjectTabs';
 import { useSettled } from './hooks/useSettled';
+import { useWindowMenu } from './hooks/useWindowMenu';
 import { useScriptDoc } from './hooks/useScriptDoc';
 import { TYPES } from './screenplay/elements';
 import { collectVocabulary, computeStats, lockPages, paginate } from './screenplay/paginate';
@@ -81,8 +81,10 @@ import {
   loadDoc,
   loadIndex,
   loadPrefs,
+  loadTabs,
   saveDoc,
   savePrefs,
+  saveTabs,
   setScope,
 } from './screenplay/storage';
 import './styles/app.css';
@@ -240,14 +242,26 @@ function ScriptApp({ session, onSignOut, onGuestExpired, onOpenAdmin, onOpenProf
   }
 
   const {
-    doc, update: writeDoc, reset, undo, redo, canUndo, canRedo, noteCaret,
+    doc, update: writeDoc, reset, takeHistory, undo, redo, canUndo, canRedo, noteCaret,
   } = useScriptDoc(initial.current);
+
+  // The script as of the last render, for anything that finishes later than
+  // it started, such as a file being read in.
+  const latest = useRef(doc);
+  latest.current = doc;
+
+  // Which scripts are open in tabs, in order. The one on screen always is.
+  const [tabs, setTabs] = useState(() => {
+    const open = loadTabs();
+    return open.includes(doc.id) ? open : [...open, doc.id];
+  });
+  useEffect(() => saveTabs(tabs), [tabs]);
 
   /**
    * Every change to the script, with revision marks applied on the way past.
    *
    * Marking sits here rather than in the editor because it must catch every
-   * change there is: typing, pasting, dictation, a translation applied, a
+   * change there is: typing, pasting, a translation applied, a
    * scene dragged somewhere else. Anything that edits the script goes
    * through this function, so anything that edits the script is marked.
    */
@@ -338,7 +352,9 @@ function ScriptApp({ session, onSignOut, onGuestExpired, onOpenAdmin, onOpenProf
     behind every keystroke. Nobody reads a scene list while typing a word,
     so it catches up a third of a second after the typing stops.
   */
-  const quietDoc = useSettled(useDeferredValue(doc), 300);
+  const settled = useSettled(useDeferredValue(doc), 300);
+  // Except for a different script, whose panels must not show the last one's.
+  const quietDoc = settled.id === doc.id ? settled : doc;
 
   /*
     Two questions, asked at two speeds.
@@ -395,6 +411,13 @@ function ScriptApp({ session, onSignOut, onGuestExpired, onOpenAdmin, onOpenProf
    * menu item and not a promise nobody checks.
    */
   useEffect(() => onUpdateReady(setUpdateReady), []);
+
+  /** The Comments panel, whatever was on screen before it. */
+  const showComments = () => {
+    setSection('comments');
+    setPanelOpen(true);
+    if (String(docView).startsWith('pp:') || docView === 'analysis') setDocView('screenplay');
+  };
 
   const openDocument = (doc.documents || []).find((d) => d.id === docView) || null;
 
@@ -557,9 +580,11 @@ function ScriptApp({ session, onSignOut, onGuestExpired, onOpenAdmin, onOpenProf
         setSavedAt(stamped.updatedAt);
         setIndex(loadIndex());
         setStorageFull(null);
+        return true;
       } catch (e) {
-        if (e instanceof StorageFullError) setStorageFull(e.message);
-        else throw e;
+        if (!(e instanceof StorageFullError)) throw e;
+        setStorageFull(e.message);
+        return false;
       }
     },
     [session],
@@ -591,9 +616,68 @@ function ScriptApp({ session, onSignOut, onGuestExpired, onOpenAdmin, onOpenProf
 
   /* ---------------- script management ---------------- */
 
+  // What each script in a tab was left like: its undo history, its caret, how
+  // far down the page was, and which of its documents was showing.
+  const left = useRef(new Map());
+  const canvas = useRef(null);
+  const scrollTo = useRef(null);
+
+  /**
+   * Put another script on screen. Every way of changing script comes through
+   * here, because all of them have to save the one being left first: autosave
+   * waits for a pause in the typing, and changing script would cancel it.
+   *
+   * Returns false, having changed nothing, if that save could not be made.
+   */
+  const show = (next) => {
+    const from = latest.current;
+    if (next.id === from.id) return true;
+    if (unsaved.current && !flushSave(from)) return false;
+    const stamp = (id) => loadIndex().find((d) => d.id === id)?.updatedAt;
+    left.current.set(from.id, {
+      history: takeHistory(), caret: caret.current, scroll: canvas.current?.scrollTop, view: docView, stamp: stamp(from.id),
+    });
+
+    // Saved since by another window, a script's old history no longer fits it.
+    const was = left.current.get(next.id);
+    const back = was?.stamp === stamp(next.id) ? was : null;
+    reset(next, back?.history);
+    setTabs((ids) => (ids.includes(next.id) ? ids : [...ids, next.id]));
+    setActive({ element: null, i: 0 });
+    caret.current = back?.caret || null;
+    wasOpen.current = null;
+    scrollTo.current = back?.scroll ?? 0;
+    setJump(back?.caret ? { ...back.caret, at: Date.now(), scroll: 'none' } : null);
+    // A report or a production sheet stays up, now about this script.
+    const sheet = (v) => v === 'analysis' || String(v).startsWith('pp:');
+    setDocView((v) => (sheet(v) ? v : back && !sheet(back.view) ? back.view : 'screenplay'));
+    return true;
+  };
+
+  useLayoutEffect(() => {
+    if (canvas.current && scrollTo.current !== null) canvas.current.scrollTop = scrollTo.current;
+    scrollTo.current = null;
+  }, [doc.id]);
+
   const openDoc = (id) => {
     const next = loadDoc(id);
-    if (next) reset(next);
+    if (next) show(next);
+  };
+
+  /** Close a tab. The script stays in the portfolio; nothing is deleted. */
+  const closeTab = (id) => {
+    if (tabs.length < 2) return;
+    if (id === doc.id) {
+      const at = tabs.indexOf(id);
+      const next = loadDoc(tabs[at + 1] || tabs[at - 1]);
+      if (!next || !show(next)) return;
+    }
+    left.current.delete(id);
+    setTabs((ids) => ids.filter((t) => t !== id));
+  };
+
+  const stepTab = (by) => {
+    if (tabs.length > 1) openDoc(tabs[(tabs.indexOf(doc.id) + by + tabs.length) % tabs.length]);
   };
 
   const newDoc = () => {
@@ -607,13 +691,15 @@ function ScriptApp({ session, onSignOut, onGuestExpired, onOpenAdmin, onOpenProf
     }
     const d = saveDoc(blankDoc(`Untitled ${index.length + 1}`));
     setIndex(loadIndex());
-    reset(d);
+    show(d);
   };
 
   const removeDoc = (id) => {
     if (!window.confirm('Delete this script? This cannot be undone.')) return;
     deleteDoc(id);
     setIndex(loadIndex());
+    left.current.delete(id);
+    setTabs((ids) => ids.filter((t) => t !== id));
   };
 
   // The menu and the Project panel both open this one picker. It lives in the
@@ -629,12 +715,13 @@ function ScriptApp({ session, onSignOut, onGuestExpired, onOpenAdmin, onOpenProf
       const title = parsed.titlePage?.title || base.name;
       const d = saveDoc({
         ...base,
+        ...parsed.rest,
         name: title,
         titlePage: { ...base.titlePage, ...parsed.titlePage, title },
         elements: parsed.elements,
       });
       setIndex(loadIndex());
-      reset(d);
+      show(d);
       if (isNarrow()) setPanelOpen(false); // it would be covering the script
       setNotice({
         kind: parsed.notes.length ? 'warn' : 'ok',
@@ -720,7 +807,7 @@ function ScriptApp({ session, onSignOut, onGuestExpired, onOpenAdmin, onOpenProf
     {
       id: 'm-comments', label: 'Comments', arrow: true,
       badge: commentCount || undefined,
-      shortcut: 'Ctrl+Alt+M', run: () => setSection('comments'),
+      shortcut: 'Ctrl+Alt+M', run: () => showComments(),
     },
     {
       id: 'm-spell', label: 'Spelling & Grammar', arrow: true,
@@ -750,11 +837,6 @@ function ScriptApp({ session, onSignOut, onGuestExpired, onOpenAdmin, onOpenProf
 
     { group: true, label: 'Tools' },
     { id: 'm-tagger', label: 'Tagger', shortcut: 'Ctrl+Alt+T', run: () => setDialog('tagger') },
-    {
-      id: 'm-voice', label: 'Voice Studio', shortcut: 'Ctrl+Alt+V',
-      keywords: 'dictate dictation speech microphone tamil transcribe voice',
-      run: () => setDialog('voice'),
-    },
     { id: 'm-read', label: 'ReadAloud', keywords: 'speech voice', run: () => setDialog('readaloud') },
     {
       id: 'm-translate', label: 'AutoTranslate',
@@ -813,45 +895,33 @@ function ScriptApp({ session, onSignOut, onGuestExpired, onOpenAdmin, onOpenProf
       const k = e.code === 'KeyT' ? 't'
         : e.code === 'KeyA' ? 'a'
           : e.code === 'KeyK' ? 'k'
-            : e.code === 'KeyV' ? 'v'
-              : e.key.toLowerCase();
+            : e.key.toLowerCase();
       if (k === 't') { e.preventDefault(); setDialog('tagger'); }
       if (k === 'a') { e.preventDefault(); setDialog('alternates'); }
       if (k === 'k') { e.preventDefault(); togglePin(); }
-      if (k === 'v') { e.preventDefault(); setDialog('voice'); }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }); // rebound each render so it always sees the current line
 
+  // Ctrl+Tab goes round the open projects. Caught on the way down, because in
+  // the editor Tab changes the kind of line.
+  useEffect(() => {
+    const onKey = (e) => {
+      if (!e.ctrlKey || e.altKey || e.key !== 'Tab' || dialog) return;
+      e.preventDefault();
+      e.stopPropagation();
+      stepTab(e.shiftKey ? -1 : 1);
+    };
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
+  }); // rebound each render so it always sees the current tabs
+
   /* ---------------- editing operations ---------------- */
 
   // Where the writing was left off — the line and the offset into it. Set by
-  // the editor as the caret moves; read by anything that puts text in without
-  // the keyboard.
+  // the editor as the caret moves; read when a dialog hands the caret back.
   const caret = useRef(null);
-
-  /**
-   * Dictated words, at the caret.
-   *
-   * It goes through the same `update` every keystroke uses, so the script is
-   * autosaved, undoable and counted exactly as typing is — and no new script
-   * or scene is created, because none is needed: the words join the document
-   * already open. Returns false when there is nowhere to put them, so the
-   * dialog can say so instead of appearing to have worked.
-   */
-  const dictate = (text) => {
-    const where = caret.current;
-    if (!where) return false;
-    // Worked out here rather than inside the updater: the insert has to say
-    // where the caret ended up, and an updater may be run more than once.
-    const done = insertSpoken(doc.elements, where, text);
-    if (!done) return false;
-    update((d) => ({ ...d, elements: done.elements }));
-    caret.current = done.caret;
-    setJump({ ...done.caret, at: Date.now(), scroll: 'nearest' });
-    return true;
-  };
 
   /* ---------------- revisions and locked pages ---------------- */
 
@@ -930,7 +1000,8 @@ function ScriptApp({ session, onSignOut, onGuestExpired, onOpenAdmin, onOpenProf
 
   const setActiveType = (type) => {
     const el = active.element;
-    if (!el) return;
+    // Already that: nothing to change, and nothing for undo to take back.
+    if (!el || el.type === type) return;
     update((d) => ({
       ...d,
       elements: d.elements.map((x) =>
@@ -978,6 +1049,7 @@ function ScriptApp({ session, onSignOut, onGuestExpired, onOpenAdmin, onOpenProf
     onHelp: () => window.dispatchEvent(new CustomEvent('kirukals:help')),
     toggleLock: lockPaging,
   });
+  useWindowMenu(menus);
 
   /* ---------------- global shortcuts ---------------- */
 
@@ -1019,9 +1091,9 @@ function ScriptApp({ session, onSignOut, onGuestExpired, onOpenAdmin, onOpenProf
     setActive((prev) => (prev.element === element && prev.i === i ? prev : { element, i }));
     if (element?.id) {
       noteCaret({ id: element.id, pos: pos ?? null });
-      // Kept in a ref rather than in state: dictation needs the offset, and
-      // putting a number that changes on every arrow key into state would
-      // re-render the whole editor for a caret nobody has asked about.
+      // Kept in a ref rather than in state: a number that changes on every
+      // arrow key would re-render the whole editor for a caret nobody has
+      // asked about.
       caret.current = { id: element.id, pos };
     }
   }, [noteCaret]);
@@ -1040,8 +1112,7 @@ function ScriptApp({ session, onSignOut, onGuestExpired, onOpenAdmin, onOpenProf
     if (!wasOpen.current) return;
     const id = wasOpen.current;
     wasOpen.current = null;
-    // Back to the offset the caret was at, not the end of the line: dictating
-    // into the middle of a sentence and being returned to the end of it is
+    // Back to the offset the caret was at, not the end of the line, which is
     // the same loss of place that undo used to have.
     const pos = caret.current?.id === id ? caret.current.pos ?? null : null;
     setJump({ id, pos, at: Date.now(), scroll: 'nearest' });
@@ -1064,8 +1135,6 @@ function ScriptApp({ session, onSignOut, onGuestExpired, onOpenAdmin, onOpenProf
         onPrint={() => showPrint()}
         onTitlePage={() => setDialog('title')}
         onFind={() => setDialog('find')}
-        onComment={() => setCommentTick((n) => n + 1)}
-        onVoice={() => setDialog('voice')}
         onWatermark={() => setDialog('watermark')}
         onNewScript={newDoc}
         onShortcuts={() => setDialog('shortcuts')}
@@ -1081,6 +1150,17 @@ function ScriptApp({ session, onSignOut, onGuestExpired, onOpenAdmin, onOpenProf
         canInstall={canInstall && !isInstalled()}
         onInstall={install}
         trialMs={exempt ? null : trialMs}
+      />
+
+      <ProjectTabs
+        tabs={tabs.map((id) => ({
+          id,
+          name: id === doc.id ? doc.titlePage?.title || doc.name : index.find((d) => d.id === id)?.name,
+        }))}
+        current={doc.id}
+        onSelect={openDoc}
+        onClose={closeTab}
+        onAdd={() => setDialog('portfolio')}
       />
 
       {storageFull && (
@@ -1196,6 +1276,9 @@ function ScriptApp({ session, onSignOut, onGuestExpired, onOpenAdmin, onOpenProf
         )}
 
         <main
+          // Another script starts from a clean page, not the last one's.
+          key={doc.id}
+          ref={canvas}
           className={`canvas${
             docView === 'screenplay'
               ? ''
@@ -1394,17 +1477,6 @@ function ScriptApp({ session, onSignOut, onGuestExpired, onOpenAdmin, onOpenProf
           onApply={(picked) =>
             update((d) => ({ ...d, elements: applyTranslations(d.elements, picked) }))
           }
-          onClose={() => setDialog(null)}
-        />
-      )}
-      {dialog === 'voice' && (
-        <VoiceStudio
-          elements={doc.elements}
-          caret={caret.current}
-          savedAt={savedAt}
-          prefs={prefs}
-          vocab={vocab}
-          onInsert={dictate}
           onClose={() => setDialog(null)}
         />
       )}
