@@ -22,7 +22,7 @@ export function buildMenus(ctx) {
     newDoc, printScript, togglePin,
     setCommentTick, setDualTick,
     onOpenProfile, onSignOut, onImport, onHelp,
-    toggleLock,
+    toggleLock, notepadOpen, toggleNotepad,
   } = ctx;
 
   return [
@@ -122,6 +122,7 @@ export function buildMenus(ctx) {
           },
         })),
         { sep: true },
+        { label: 'Notepad', keys: 'Ctrl+Alt+N', on: notepadOpen, run: toggleNotepad },
         { label: 'Hide the panel', on: !panelOpen, run: () => setPanelOpen((o) => !o) },
         {
           label: 'Focus mode',

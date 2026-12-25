@@ -22,6 +22,14 @@ export const TOPICS = [
     keys: ['Ctrl+1 Scene heading', 'Ctrl+2 Action', 'Ctrl+3 Character', 'Ctrl+4 Parenthetical', 'Ctrl+5 Dialogue', 'Ctrl+6 Transition'],
   },
   {
+    id: 'notepad',
+    q: 'Is there a notepad?',
+    keywords: ['notepad', 'note pad', 'notes', 'private pad', 'jot', 'txt'],
+    a: 'Yes. Press the notepad button at the top right. It floats over the script, so you can move it, size it and write while reading the page. Press **+** for another note, double-click a tab to rename it, and use the corner button for full screen (Esc leaves). Each note has its own undo, and it can open and save text files.\n\nThe notes are saved with the script. They are the same ones listed in the Project panel, and are never printed or exported with the script.',
+    keys: ['Ctrl+Alt+N notepad', 'Ctrl+F find in the notes', 'F5 time and date'],
+    where: 'Top bar',
+  },
+  {
     id: 'highlight',
     q: 'How do I highlight text?',
     keywords: ['highlight', 'highlighter', 'colour', 'color', 'mark', 'right click'],

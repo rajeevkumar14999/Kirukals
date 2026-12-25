@@ -11,7 +11,7 @@
 export const DESKTOP = {
   version: '1.10.8',
   file: 'Kirukals-Setup-1.10.8.exe',
-  bytes: 100329802,
+  bytes: 100335109,
   built: '2026-08-02',
   platform: 'Windows 10 and 11 · 64-bit',
 };

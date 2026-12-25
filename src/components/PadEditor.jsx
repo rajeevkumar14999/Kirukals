@@ -1,3 +1,4 @@
+import { useNoteUndo } from '../hooks/useNoteUndo';
 import '../styles/project.css';
 
 /**
@@ -7,7 +8,9 @@ import '../styles/project.css';
  * export. It is a sheet of paper for the thinking that happens around a
  * script — and nothing written here reaches a printed page.
  */
-export default function PadEditor({ title, note, value, onChange }) {
+export default function PadEditor({ id, title, note, value, onChange }) {
+  const { area, change, noteCaret, onUndoKey } = useNoteUndo(id, value, onChange);
+
   return (
     <div className="pad">
       <header className="pad__head">
@@ -15,10 +18,13 @@ export default function PadEditor({ title, note, value, onChange }) {
         <p>{note}</p>
       </header>
       <textarea
+        ref={area}
         className="pad__sheet"
         value={value}
         placeholder="Nobody sees this but you."
-        onChange={(e) => onChange(e.target.value)}
+        onChange={(e) => { change(e.target.value); noteCaret(e.target.selectionEnd); }}
+        onSelect={(e) => noteCaret(e.target.selectionEnd)}
+        onKeyDown={onUndoKey}
         spellCheck
       />
     </div>

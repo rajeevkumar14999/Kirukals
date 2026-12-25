@@ -48,12 +48,16 @@ export function useScriptDoc(initialDoc) {
   const caret = useRef(null);
   const noteCaret = useCallback((where) => { caret.current = where; }, []);
 
-  const update = useCallback((producer, { coalesceKey = null, endsRun = false } = {}) => {
+  const update = useCallback((producer, { coalesceKey = null, endsRun = false, aside = false } = {}) => {
     setDocState((prev) => {
       const next = typeof producer === 'function' ? producer(prev) : producer;
       if (next === prev) return prev;
 
       const now = Date.now();
+      // Notes beside the script are not steps in writing it: undoing the script
+      // never touched them, so a step for one would be a Ctrl+Z that does nothing.
+      if (aside) return { ...next, updatedAt: now };
+
       const sameRun =
         coalesceKey !== null &&
         coalesceKey === lastKey.current &&

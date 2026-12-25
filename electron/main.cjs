@@ -181,12 +181,12 @@ function createWindow() {
   /**
    * What the page inside is allowed to ask the machine for.
    *
-   * Nothing. The microphone, the camera, the location, notifications: no part
+   * Nothing but the notepad filling the screen. The microphone, the camera, the location, notifications: no part
    * of this app has any use for them, and a window that grants what it is
    * asked is how an app ends up with a permission nobody chose to give it.
    */
-  win.webContents.session.setPermissionRequestHandler((_contents, _permission, done) => {
-    done(false);
+  win.webContents.session.setPermissionRequestHandler((_contents, permission, done) => {
+    done(permission === 'fullscreen');
   });
 
   // Deliberately not maximised yet: maximize() makes a hidden window visible,
