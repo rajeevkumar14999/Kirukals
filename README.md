@@ -435,7 +435,8 @@ for — the editor chrome around them is the only thing that follows the theme.
 | Fountain (`.fountain`, `.spmd`, `.txt`) | ✓ | ✓ |
 | Final Draft (`.fdx`) | ✓ | ✓ |
 | Final Draft legacy (`.fdr`) | ✓ best-effort | — |
-| Zipped bundles (`.wdz`) | ✓ | — |
+| WriterDuet (`.wdz`) | ✓ | — |
+| Other zipped bundles | ✓ | — |
 | JSON backup | ✓ | ✓ |
 | PDF | — | ✓ via the browser print dialog |
 | Fixed-pitch plain text | — | ✓ |
@@ -448,7 +449,9 @@ element types and text.
 Extension is only a hint — writers rename files, and a `.txt` is often really an
 `.fdx`. [`src/screenplay/import.js`](src/screenplay/import.js) sniffs the bytes:
 
-- **A zip directory** → a container (`.wdz` and anything else zipped).
+- **A zip directory** → a container (`.wdz` and anything else zipped). A
+  WriterDuet file holds the edits rather than the script, so
+  [`writerduet.js`](src/screenplay/writerduet.js) plays them back.
   Detection looks for the end-of-central-directory record at the *end* of the
   file rather than `PK` at the start, so an archive with a wrapper or
   self-extractor stub prepended still reads. It handles Zip64, entries written

@@ -18,7 +18,7 @@
     "desktop:dir": "vite build --base ./ && electron-builder --win --dir -c.directories.output=%TEMP%/kirukals-release",
     "protect": "node scripts/protect.cjs",
     "desktop:build:protected": "vite build --base ./ && node scripts/protect.cjs && electron-builder --win -c.directories.output=%TEMP%/kirukals-release",
-    "test": "node --import ./test/extensions.mjs test/accounts.test.mjs && node --import ./test/extensions.mjs test/backup.test.mjs",
+    "test": "node --import ./test/extensions.mjs test/accounts.test.mjs && node --import ./test/extensions.mjs test/backup.test.mjs && node --import ./test/extensions.mjs test/writerduet.test.mjs",
     "test:perf": "electron test/perf.cjs",
     "test:smoke": "electron test/smoke.cjs",
     "test:import": "electron test/import.cjs",

@@ -87,7 +87,7 @@ export const TOPICS = [
     id: 'import',
     q: 'How do I open a script from another app?',
     keywords: ['import', 'open fdx', 'wdz', 'fdr', 'celtx', 'existing script', 'load'],
-    a: 'Project panel → Import. It reads .fdx, .fdr, .fountain, .txt and zipped bundles such as .wdz, keeping element types and emphasis.',
+    a: 'Project panel → Import. It reads Final Draft (.fdx, .fdr), WriterDuet (.wdz), Celtx, .fountain and .txt, keeping element types and emphasis.',
     where: 'Dock → Project → Import',
   },
   {

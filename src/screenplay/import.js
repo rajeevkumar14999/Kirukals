@@ -1,5 +1,6 @@
 import { makeElement } from './elements';
 import { fromFdx, fromFountain } from './formats';
+import { fromWriterDuet, isWriterDuet } from './writerduet';
 
 /**
  * File import.
@@ -485,6 +486,7 @@ async function parseBytes(bytes, filename, notes) {
         elements: doc.elements.map((el) => makeElement(el.type, el.text)),
       };
     }
+    if (isWriterDuet(doc)) return fromWriterDuet(doc, notes);
     // Someone else's JSON: take the largest block of text in it, if any.
     const text = [doc?.script, doc?.content, doc?.text, doc?.body]
       .filter((v) => typeof v === 'string')

@@ -28,6 +28,7 @@ a time, because each wants the window to itself.
 |---|---|
 | `accounts.test.mjs` | Do accounts work with no server, and can older ones still reach their scripts? |
 | `backup.test.mjs` | Does an external backup write the script and its pictures? |
+| `writerduet.test.mjs` | Does a WriterDuet file, which is only a list of edits, come back as its script? |
 | `perf.cjs` | How long does a keystroke take in a long script? |
 | `profile.cjs` | Where does that time go? |
 | `smoke.cjs` | Does the editor still work when only some of its pages are built? |
