@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { Modal } from './Dialogs';
 import { REVISIONS, countMarks, revisedPages } from '../screenplay/revisions';
 import { paginate } from '../screenplay/paginate';
-import '../styles/voice.css';
+import '../styles/tools.css';
 
 /**
  * Revisions and locked pages — what a script needs once a crew has it.

@@ -155,7 +155,6 @@ export function buildMenus(ctx) {
         { label: 'Shorten document…', run: () => setDialog('shorten') },
         { label: 'Word count', run: () => setDialog('wordcount') },
         { sep: true },
-        { label: 'Voice Studio…', keys: 'Ctrl+Alt+V', run: () => setDialog('voice') },
         { label: 'AutoTranslate…', run: () => setDialog('translate') },
         { label: 'ReadAloud…', run: () => setDialog('readaloud') },
         { label: 'Writing schedule…', run: () => setDialog('schedule') },
@@ -170,7 +169,6 @@ export function buildMenus(ctx) {
         { label: 'Costumes', run: () => openSheet('costumes') },
         { label: 'Shot division', run: () => openSheet('shots') },
         { label: 'Shoot plan', run: () => openSheet('plan') },
-        { sep: true },
         { sep: true },
         {
           label: 'Revisions…',
@@ -235,7 +233,6 @@ export function buildMenus(ctx) {
         ...(session.guest
           ? []
           : [
-              { label: 'Membership & payment', run: () => onOpenProfile('plan') },
               { label: 'Change password…', run: () => setDialog('password') },
             ]),
         ...(isDesktopApp()

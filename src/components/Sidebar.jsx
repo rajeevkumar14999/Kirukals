@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
+import Icon from './Icon';
 import TrashIcon from './TrashIcon';
-import { IMPORT_ACCEPT } from '../screenplay/import';
 import { TYPES } from '../screenplay/elements';
 import { extractCast, extractLocations } from '../screenplay/preproduction';
 import { flattenShots, sceneBlocks } from '../screenplay/shots';
@@ -51,7 +51,7 @@ export default function Sidebar({
   onNew,
   onOpen,
   onDelete,
-  onImportFile,
+  onImport,
   onCommand,
   onOpenDocument,
   onAddDocument,
@@ -140,10 +140,12 @@ export default function Sidebar({
   return (
     <aside className="sidebar">
       <header className="sidebar__head">
-        <h2>{SECTION_TITLE[section] || 'Project'}</h2>
+        <h2 key={section}>{SECTION_TITLE[section] || 'Project'}</h2>
       </header>
 
-      <div className="sidebar__body">
+      {/* Keyed, so a new section arrives at its top rather than wherever the
+          last one was scrolled to. */}
+      <div className="sidebar__body" key={section}>
         {/* ------------------------------ project ----------------------------- */}
         {section === 'project' && (
           <>
@@ -154,7 +156,7 @@ export default function Sidebar({
                   className={docView === 'screenplay' ? 'is-current' : ''}
                   onClick={() => onOpenDocument('screenplay')}
                 >
-                  <span className="doclist__icon" aria-hidden="true">▤</span>
+                  <span className="doclist__icon"><Icon name="script" /></span>
                   <b>{doc.name || 'Default Document'}</b>
                   <i className="doclist__owner" title={`${owner} owns this script`} aria-hidden="true">●</i>
                 </button>
@@ -165,13 +167,13 @@ export default function Sidebar({
                   onClick={() => onOpenDocument('pad')}
                   title="Notes only you see — never exported, never printed"
                 >
-                  <span className="doclist__icon" aria-hidden="true">✎</span>
+                  <span className="doclist__icon"><Icon name="pad" /></span>
                   <b>Private Pad</b>
                 </button>
               </li>
               <li>
                 <button onClick={() => onCommand('title')}>
-                  <span className="doclist__icon" aria-hidden="true">▥</span>
+                  <span className="doclist__icon"><Icon name="title" /></span>
                   <b>Title Page</b>
                 </button>
               </li>
@@ -181,7 +183,7 @@ export default function Sidebar({
                     className={docView === d.id ? 'is-current' : ''}
                     onClick={() => onOpenDocument(d.id)}
                   >
-                    <span className="doclist__icon" aria-hidden="true">▤</span>
+                    <span className="doclist__icon"><Icon name="script" /></span>
                     <b>{d.name}</b>
                   </button>
                   <button
@@ -195,7 +197,7 @@ export default function Sidebar({
               ))}
               <li>
                 <button className="doclist__add" onClick={onAddDocument}>
-                  <span className="doclist__icon" aria-hidden="true">＋</span>
+                  <span className="doclist__icon"><Icon name="add" /></span>
                   <b>Add Document</b>
                 </button>
               </li>
@@ -203,33 +205,20 @@ export default function Sidebar({
 
             <ul className="doclist doclist--actions">
               <li>
-                <label className="doclist__file">
-                  <span className="doclist__icon" aria-hidden="true">↥</span>
+                <button onClick={onImport}>
+                  <span className="doclist__icon"><Icon name="import" /></span>
                   <b>Import</b>
-                  <input
-                    // File → Import reaches this input by name, so the menu
-                    // and the panel open the same picker.
-                    id="kirukals-import"
-                    type="file"
-                    accept={IMPORT_ACCEPT}
-                    hidden
-                    onChange={(e) => {
-                      const file = e.target.files?.[0];
-                      if (file) onImportFile(file);
-                      e.target.value = '';
-                    }}
-                  />
-                </label>
+                </button>
               </li>
               <li>
                 <button onClick={() => onCommand('export')}>
-                  <span className="doclist__icon" aria-hidden="true">↧</span>
+                  <span className="doclist__icon"><Icon name="export" /></span>
                   <b>Export</b>
                 </button>
               </li>
               <li>
                 <button onClick={() => onCommand('print')}>
-                  <span className="doclist__icon" aria-hidden="true">▦</span>
+                  <span className="doclist__icon"><Icon name="pdf" /></span>
                   <b>Quick Export (PDF)</b>
                 </button>
               </li>
@@ -238,27 +227,27 @@ export default function Sidebar({
             <ul className="doclist doclist--actions">
               <li>
                 <button onClick={onNew}>
-                  <span className="doclist__icon" aria-hidden="true">▣</span>
+                  <span className="doclist__icon"><Icon name="project" /></span>
                   <b>New Project</b>
                 </button>
               </li>
               <li>
                 <button onClick={() => onCommand('portfolio')}>
-                  <span className="doclist__icon" aria-hidden="true">▤</span>
+                  <span className="doclist__icon"><Icon name="portfolio" /></span>
                   <b>Open Portfolio</b>
                   <kbd>Ctrl+O</kbd>
                 </button>
               </li>
               <li>
                 <button onClick={() => onCommand('backups')}>
-                  <span className="doclist__icon" aria-hidden="true">▩</span>
+                  <span className="doclist__icon"><Icon name="backup" /></span>
                   <b>Set External Backups</b>
                 </button>
               </li>
               {!isDesktopApp() && (
                 <li>
                   <button onClick={() => onCommand('download')}>
-                    <span className="doclist__icon" aria-hidden="true">⤓</span>
+                    <span className="doclist__icon"><Icon name="download" /></span>
                     <b>Download for Windows</b>
                   </button>
                 </li>
@@ -350,7 +339,7 @@ export default function Sidebar({
                   className={ppSheet === 'locations' ? 'is-current' : ''}
                   onClick={() => onOpenSheet('locations')}
                 >
-                  <span className="doclist__icon" aria-hidden="true">▦</span>
+                  <span className="doclist__icon"><Icon name="locations" /></span>
                   <b>Locations</b>
                   <kbd>{locationCount}</kbd>
                 </button>
@@ -360,7 +349,7 @@ export default function Sidebar({
                   className={ppSheet === 'cast' ? 'is-current' : ''}
                   onClick={() => onOpenSheet('cast')}
                 >
-                  <span className="doclist__icon" aria-hidden="true">☺</span>
+                  <span className="doclist__icon"><Icon name="people" /></span>
                   <b>Actors</b>
                   <kbd>{castCount}</kbd>
                 </button>
@@ -370,7 +359,7 @@ export default function Sidebar({
                   className={ppSheet === 'costumes' ? 'is-current' : ''}
                   onClick={() => onOpenSheet('costumes')}
                 >
-                  <span className="doclist__icon" aria-hidden="true">✂</span>
+                  <span className="doclist__icon"><Icon name="costumes" /></span>
                   <b>Costumes</b>
                   <kbd>{costumePeople.length}</kbd>
                 </button>
@@ -380,7 +369,7 @@ export default function Sidebar({
                   className={ppSheet === 'shots' ? 'is-current' : ''}
                   onClick={() => onOpenSheet('shots')}
                 >
-                  <span className="doclist__icon" aria-hidden="true">▶</span>
+                  <span className="doclist__icon"><Icon name="shots" /></span>
                   <b>Shot division</b>
                   <kbd>{shotCount}</kbd>
                 </button>
@@ -390,7 +379,7 @@ export default function Sidebar({
                   className={ppSheet === 'plan' ? 'is-current' : ''}
                   onClick={() => onOpenSheet('plan')}
                 >
-                  <span className="doclist__icon" aria-hidden="true">◷</span>
+                  <span className="doclist__icon"><Icon name="plan" /></span>
                   <b>Shoot plan</b>
                   <kbd>{shootDayCount}</kbd>
                 </button>
@@ -400,7 +389,7 @@ export default function Sidebar({
                   className={ppSheet === 'budget' ? 'is-current' : ''}
                   onClick={() => onOpenSheet('budget')}
                 >
-                  <span className="doclist__icon" aria-hidden="true">₹</span>
+                  <span className="doclist__icon"><Icon name="budget" /></span>
                   <b>Budget</b>
                   <kbd>{budgetLines}</kbd>
                 </button>
@@ -410,7 +399,7 @@ export default function Sidebar({
                   className={ppSheet === 'deck' ? 'is-current' : ''}
                   onClick={() => onOpenSheet('deck')}
                 >
-                  <span className="doclist__icon" aria-hidden="true">◈</span>
+                  <span className="doclist__icon"><Icon name="deck" /></span>
                   <b>Pitch deck</b>
                   <kbd>{deckSlides}</kbd>
                 </button>

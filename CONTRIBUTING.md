@@ -9,10 +9,8 @@ npm install
 cp .env.example .env
 ```
 
-`.env` is deliberately not in the repository — it holds the Supabase and Google
-credentials. Rajeev has them. **Without it the app still runs**: sign-in falls
-back to email and password against a local account store, which is enough to
-work on everything except sign-in itself.
+`.env` is deliberately not in the repository. **The app runs without it**: it
+only configures the optional dictation and translation services.
 
 ```bash
 npm run dev        # the browser version, http://localhost:5173
@@ -104,7 +102,7 @@ npm run release <version>
 Then **open the app and use the thing you changed.** The build succeeding does
 not mean the app opens — that mistake has shipped a black window here more than
 once. `test/` holds small checks for the parts that are hard to see: the undo
-rules, the Google card, typing speed on a long script.
+rules, the accounts, typing speed on a long script.
 
 ## The shape of the thing
 
@@ -112,10 +110,10 @@ rules, the Google card, typing speed on a long script.
 |---|---|
 | `src/screenplay/` | the model — elements, pagination, formats, exports. No React |
 | `src/components/` | the screens |
-| `src/backend/` | Supabase: accounts only. **Scripts never leave the machine** |
-| `electron/` | the desktop app: window, menus, printing, Google sign-in |
+| `src/auth/` | accounts, kept on this machine. There is no server |
+| `electron/` | the desktop app: window, menus, printing, updates |
 | `scripts/release.cjs` | how a build is cut |
 
 The one rule worth stating: **a script is the writer's and stays on their
-machine.** The account exists to know who somebody is and whether they have
-paid. Nothing that uploads a screenplay belongs in this codebase.
+machine.** The account exists to keep one
+writer's scripts apart from another's. Nothing that uploads a screenplay belongs in this codebase.

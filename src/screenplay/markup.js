@@ -13,12 +13,27 @@
 
 export const KINDS = ['bold', 'italic', 'underline'];
 
+/**
+ * Highlighter colours. Ranges like the rest, so they follow the words through
+ * every edit, but a mark for whoever is working on the script and no part of
+ * how it reads: they are left out of `runs`, and so of print and every export.
+ */
+export const HIGHLIGHTS = [
+  { kind: 'hl-yellow', label: 'Yellow' },
+  { kind: 'hl-green', label: 'Green' },
+  { kind: 'hl-pink', label: 'Pink' },
+  { kind: 'hl-blue', label: 'Blue' },
+  { kind: 'hl-orange', label: 'Orange' },
+];
+const isHighlight = (kind) => HIGHLIGHTS.some((h) => h.kind === kind);
+const EVERY_KIND = [...KINDS, ...HIGHLIGHTS.map((h) => h.kind)];
+
 const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
 
 /** Drop empties, merge touching ranges of the same kind, keep it tidy. */
 export function normalise(styles = [], length = Infinity) {
   const out = [];
-  for (const kind of KINDS) {
+  for (const kind of EVERY_KIND) {
     const spans = styles
       .filter((s) => s.kind === kind)
       .map((s) => ({ from: clamp(s.from, 0, length), to: clamp(s.to, 0, length) }))
@@ -54,17 +69,43 @@ export function toggleStyle(styles, from, to, kind) {
     return normalise([...current, { from, to, kind }]);
   }
 
-  // Remove: keep whatever sits outside the selection.
+  return normalise(without(current, from, to, (k) => k === kind));
+}
+
+/** The styles with some kinds taken out of a range, and kept either side of it. */
+function without(styles, from, to, unwanted) {
   const kept = [];
-  for (const s of current) {
-    if (s.kind !== kind || s.to <= from || s.from >= to) {
+  for (const s of styles) {
+    if (!unwanted(s.kind) || s.to <= from || s.from >= to) {
       kept.push(s);
       continue;
     }
     if (s.from < from) kept.push({ ...s, to: from });
     if (s.to > to) kept.push({ ...s, from: to });
   }
-  return normalise(kept);
+  return kept;
+}
+
+/** Highlight a range in one colour, replacing any there, or in none to clear it. */
+export function setHighlight(styles, from, to, kind) {
+  const rest = without(normalise(styles), from, to, isHighlight);
+  return normalise(kind ? [...rest, { from, to, kind }] : rest);
+}
+
+export const isHighlighted = (styles = [], from, to) =>
+  styles.some((s) => isHighlight(s.kind) && s.from < to && s.to > from);
+
+/** The highlights alone, as marks to lie behind the text. Empty if there are none. */
+export function highlightHtml(text, styles = []) {
+  const marks = normalise(styles, text.length).filter((s) => isHighlight(s.kind)).sort((a, b) => a.from - b.from);
+  if (!marks.length) return '';
+  let at = 0;
+  let out = '';
+  for (const m of marks) {
+    out += `${escapeHtml(text.slice(at, m.from))}<mark class="${m.kind}">${escapeHtml(text.slice(m.from, m.to))}</mark>`;
+    at = m.to;
+  }
+  return out + escapeHtml(text.slice(at));
 }
 
 /**
@@ -113,7 +154,7 @@ export function remap(styles = [], before = '', after = '') {
 
 /** Split text into styled segments for rendering. */
 export function runs(text, styles = []) {
-  const marks = normalise(styles, text.length);
+  const marks = normalise(styles, text.length).filter((s) => !isHighlight(s.kind));
   if (!marks.length) return text ? [{ text, bold: false, italic: false, underline: false }] : [];
 
   const edges = new Set([0, text.length]);

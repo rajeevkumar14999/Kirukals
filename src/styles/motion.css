@@ -1,0 +1,89 @@
+/* ------------------------------------------------------------------ *
+   Motion.
+
+   Everything that moves is around the page, never on it: a line being
+   typed appears the instant the key goes down. Each piece runs once, in
+   answer to something the writer did, and nothing waits for it.
+
+   In the rail, the mark slides to whichever section you go to.
+ * ------------------------------------------------------------------ */
+
+.app { --ease: cubic-bezier(0.2, 0.8, 0.2, 1); }
+
+/* ------------------------------ the rail ------------------------------ */
+
+.dock__lamp { transition: transform 0.34s var(--ease), opacity 0.2s; }
+.dock__item svg { transition: transform 0.18s var(--ease); }
+.dock__item:hover svg { transform: translateY(-1px); }
+.dock__item:active svg { transform: scale(0.9); }
+
+/* The slate claps when Preprod is pointed at, or opened. */
+.dock__clap { transform-box: view-box; transform-origin: 3px 8px; }
+.dock__item:hover .dock__clap,
+.dock__item.is-active .dock__clap { animation: clap 0.42s var(--ease); }
+@keyframes clap {
+  0% { transform: rotate(0); }
+  45% { transform: rotate(-17deg); }
+  72% { transform: rotate(0); }
+  84% { transform: rotate(-3deg); }
+  100% { transform: rotate(0); }
+}
+
+/* Sun and moon change places. */
+.dock__icon { display: block; animation: turn-in 0.36s var(--ease); }
+@keyframes turn-in { from { opacity: 0; transform: rotate(-60deg) scale(0.7); } }
+
+.dock__badge { animation: pop 0.28s var(--ease); }
+@keyframes pop { from { opacity: 0; transform: scale(0.4); } }
+
+/* ------------------------------ the panel ----------------------------- */
+
+.sidebar__head h2 { animation: slide-in 0.26s var(--ease) backwards; }
+.sidebar__body > * { animation: slide-in 0.3s var(--ease) backwards; }
+.sidebar__body > :nth-child(2) { animation-delay: 0.03s; }
+.sidebar__body > :nth-child(3) { animation-delay: 0.06s; }
+.sidebar__body > :nth-child(4) { animation-delay: 0.09s; }
+.sidebar__body > :nth-child(n + 5) { animation-delay: 0.12s; }
+@keyframes slide-in { from { opacity: 0; transform: translateX(-10px); } }
+
+.menupanel { animation: panel-in 0.22s var(--ease); }
+@keyframes panel-in { from { opacity: 0; transform: translateX(-16px); } }
+
+/* ------------------------------ the top bar --------------------------- */
+
+/* One ring from the dot each time the script is written down. */
+.topbar__saved.is-saved::before { animation: saved 0.7s ease-out; }
+@keyframes saved {
+  from { box-shadow: 0 0 0 0 rgb(79 169 106 / 0.7); }
+  to { box-shadow: 0 0 0 6px rgb(79 169 106 / 0); }
+}
+
+.menubar__title,
+.bell { transition: background-color 0.12s, border-color 0.12s, color 0.12s; }
+.avatar { transition: transform 0.18s var(--ease), filter 0.12s; }
+.avatar:hover { transform: scale(1.06); }
+
+.menubar__list,
+.menu__list { transform-origin: top; animation: drop 0.14s var(--ease); }
+@keyframes drop { from { opacity: 0; transform: translateY(-6px) scaleY(0.97); } }
+
+/* ------------------------- dialogs and notices ------------------------ */
+
+.modal-backdrop { animation: fade 0.16s ease-out; }
+.modal { animation: rise 0.24s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.notice { animation: drop 0.2s var(--ease); }
+.helpdesk { transform-origin: bottom right; animation: rise 0.22s cubic-bezier(0.2, 0.8, 0.2, 1); }
+@keyframes fade { from { opacity: 0; } }
+@keyframes rise { from { opacity: 0; transform: translateY(12px) scale(0.985); } }
+
+/* Anyone who has asked their computer to keep still gets the same app,
+   without the movement. */
+@media (prefers-reduced-motion: reduce) {
+  .dock__lamp, .dock__item svg, .dock__clap, .dock__icon, .dock__badge,
+  .sidebar__head h2, .sidebar__body > *, .menupanel,
+  .topbar__saved.is-saved::before, .avatar,
+  .menubar__list, .menu__list, .modal-backdrop, .modal, .notice, .helpdesk {
+    animation: none !important;
+    transition: none !important;
+  }
+}

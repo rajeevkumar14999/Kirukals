@@ -1,6 +1,7 @@
-/**
 import { fetchOne, restore } from './vault';
 import { referencesIn } from './preproduction';
+
+/**
  * External backups.
  *
  * Everything Kirukals holds lives in this browser's storage, which is exactly

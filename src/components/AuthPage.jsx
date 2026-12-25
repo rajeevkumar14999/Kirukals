@@ -1,26 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { guestTrialSpent } from '../billing/trial';
-import { isConfigured as googleConfigured, renderButton } from '../auth/google';
+import { FREE } from '../billing/free';
 import { isDesktopApp } from '../downloads';
-import { isConfigured as hasServer } from '../backend/supabase';
-import {
-  signIn as remoteSignIn,
-  signInWithGoogleToken,
-  signUp as remoteSignUp,
-} from '../backend/account';
 import {
   accountsExist,
-  signInWithGoogle,
   emailLooksValid,
-  mirrorRemoteAccount,
-  offlineAccountFor,
   passwordStrength,
   signIn,
-  signInOffline,
   signUp,
   startGuestSession,
 } from '../auth/session';
-import { isOffline, looksOffline } from '../backend/net';
 import '../styles/auth.css';
 
 const SCRIPT_LINES = [
@@ -63,7 +52,8 @@ function useTypewriter(enabled) {
 
 export default function AuthPage({ onAuthed, theme, onToggleTheme, guestExpired }) {
   // Guest mode is a single ten-minute window per browser.
-  const guestUsed = guestTrialSpent();
+  const guestUsed = !FREE && guestTrialSpent();
+  // Somebody arriving at a device with no accounts on it is here to make one.
   const [mode, setMode] = useState(() => (accountsExist() ? 'signin' : 'signup'));
   const [values, setValues] = useState({ name: '', email: '', password: '', confirm: '' });
   // The installed app deliberately does not keep anyone signed in across a
@@ -72,15 +62,8 @@ export default function AuthPage({ onAuthed, theme, onToggleTheme, guestExpired 
   const [showPassword, setShowPassword] = useState(false);
   const [errors, setErrors] = useState({});
   const [formError, setFormError] = useState('');
-  // Whether there is a network, watched rather than asked once: a laptop can
-  // lose its wifi while someone is still typing their password.
-  const [offline, setOffline] = useState(() => isOffline());
   const [busy, setBusy] = useState(false);
   const firstFieldRef = useRef(null);
-  const googleRef = useRef(null);
-  const [googleError, setGoogleError] = useState('');
-  // The installed app waits for the browser to hand the sign-in back.
-  const [waitingForBrowser, setWaitingForBrowser] = useState(false);
 
   const reduceMotion = useMemo(
     () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false,
@@ -93,71 +76,6 @@ export default function AuthPage({ onAuthed, theme, onToggleTheme, guestExpired 
   useEffect(() => {
     firstFieldRef.current?.focus();
   }, [mode]);
-
-  // Google's own button, per their brand terms — and the only thing that can
-  // produce a token their servers will vouch for.
-  useEffect(() => {
-    // With a server, Google is handled by Supabase's redirect rather than by
-    // Google's own button, so this one is not rendered at all.
-    // The installed app is served from disk, and a file:// page has no origin
-    // for Google to trust — their button cannot work there either.
-    if (isDesktopApp() || !googleConfigured() || !googleRef.current) return;
-    let cancelled = false;
-    renderButton(googleRef.current, {
-      theme,
-      onProfile: async (profile) => {
-        if (cancelled) return;
-        try {
-          // With a server, Google's token is traded for a Supabase session so
-          // the account exists beyond this browser. Without one, the sign-in
-          // stays local, exactly as it always did.
-          onAuthed(
-            hasServer()
-              ? await signInWithGoogleToken(profile.idToken)
-              : signInWithGoogle(profile),
-          );
-        } catch (err) {
-          setGoogleError(err.message);
-        }
-      },
-      onError: (err) => !cancelled && setGoogleError(err.message),
-    }).catch((err) => !cancelled && setGoogleError(err.message));
-    return () => { cancelled = true; };
-  }, [theme, onAuthed]);
-
-  /**
-   * The installed app's Google sign-in. The browser does the talking to a
-   * listener this app opened on itself, and what comes back is a token that
-   * buys a Supabase session — no redirect into the app, nothing for Windows
-   * to route, and no address to configure anywhere.
-   */
-  const withGoogle = async () => {
-    setGoogleError('');
-    setWaitingForBrowser(true);
-    try {
-      const result = await window.kirukals.auth.google();
-      if (!result.ok) throw new Error(result.message);
-      onAuthed(await signInWithGoogleToken(result.idToken, result.accessToken));
-    } catch (err) {
-      setGoogleError(err.message);
-      setWaitingForBrowser(false);
-    }
-  };
-
-  useEffect(() => {
-    const sync = () => setOffline(isOffline());
-    window.addEventListener('online', sync);
-    window.addEventListener('offline', sync);
-    return () => {
-      window.removeEventListener('online', sync);
-      window.removeEventListener('offline', sync);
-    };
-  }, []);
-
-  // What this device can do for the email that has been typed, with no network.
-  const localCopy = offline && hasServer() && emailLooksValid(values.email)
-    ? offlineAccountFor(values.email)
-    : null;
 
   const set = (key) => (e) => {
     setValues((v) => ({ ...v, [key]: e.target.value }));
@@ -183,69 +101,6 @@ export default function AuthPage({ onAuthed, theme, onToggleTheme, guestExpired 
     setBusy(true);
     setFormError('');
     try {
-      // With a server configured the account lives there, so the same
-      // credentials work on any machine. Without one, nothing changes: the
-      // account is this browser's, exactly as it was.
-      if (hasServer()) {
-        if (isSignup) {
-          if (isOffline()) {
-            throw new Error(
-              'Creating an account needs a connection — the account has to exist on the server before it can exist here.',
-            );
-          }
-          const result = await remoteSignUp({
-            name: values.name,
-            email: values.email,
-            password: values.password,
-          });
-          if (result.pending) {
-            setFormError(result.message);
-            setBusy(false);
-            return;
-          }
-          // Signing up hands over the password once; keep what is needed to
-          // recognise it again when the server cannot be asked.
-          await mirrorRemoteAccount({ session: result.session, password: values.password });
-          onAuthed(result.session);
-          return;
-        }
-
-        // Offline, there is no point waiting for a request that cannot go
-        // anywhere — go straight to the copy on this device.
-        if (isOffline()) {
-          onAuthed(
-            await signInOffline({
-              email: values.email,
-              password: values.password,
-              remember: remember && !isDesktopApp(),
-            }),
-          );
-          return;
-        }
-
-        try {
-          const remoteSession = await remoteSignIn({
-            email: values.email,
-            password: values.password,
-          });
-          await mirrorRemoteAccount({ session: remoteSession, password: values.password });
-          onAuthed(remoteSession);
-        } catch (err) {
-          // A server that says no is answered; a server that says nothing is
-          // absent. Only the second one falls back — otherwise a wrong
-          // password could be let through by unplugging the network.
-          if (!looksOffline(err)) throw err;
-          onAuthed(
-            await signInOffline({
-              email: values.email,
-              password: values.password,
-              remember: remember && !isDesktopApp(),
-            }),
-          );
-        }
-        return;
-      }
-
       const session = isSignup
         ? await signUp({ name: values.name, email: values.email, password: values.password })
         : await signIn({
@@ -336,41 +191,6 @@ export default function AuthPage({ onAuthed, theme, onToggleTheme, guestExpired 
             <p className="sheet__credit">{isSignup ? 'Written by' : 'Continue your draft'}</p>
           </header>
 
-          {hasServer() && isDesktopApp() && (
-            <div className="sheet__google">
-              <button
-                type="button"
-                className="sheet__google-btn"
-                disabled={busy || waitingForBrowser}
-                onClick={withGoogle}
-              >
-                <svg viewBox="0 0 18 18" aria-hidden="true" width="17" height="17">
-                  <path fill="#4285F4" d="M17.64 9.2c0-.64-.06-1.25-.16-1.84H9v3.48h4.84a4.14 4.14 0 0 1-1.8 2.72v2.26h2.92c1.7-1.57 2.68-3.88 2.68-6.62z" />
-                  <path fill="#34A853" d="M9 18c2.43 0 4.47-.8 5.96-2.18l-2.92-2.26c-.8.54-1.84.86-3.04.86-2.34 0-4.32-1.58-5.03-3.7H.96v2.33A9 9 0 0 0 9 18z" />
-                  <path fill="#FBBC05" d="M3.97 10.72a5.4 5.4 0 0 1 0-3.44V4.95H.96a9 9 0 0 0 0 8.1l3.01-2.33z" />
-                  <path fill="#EA4335" d="M9 3.58c1.32 0 2.5.45 3.44 1.35l2.58-2.58C13.46.9 11.42 0 9 0A9 9 0 0 0 .96 4.95l3.01 2.33C4.68 5.16 6.66 3.58 9 3.58z" />
-                </svg>
-                {waitingForBrowser ? 'Waiting for Google…' : 'Continue with Google'}
-              </button>
-              {waitingForBrowser && (
-                <p className="sheet__hint">
-                  Choose your account in the window that just opened. It closes itself and you
-                  are straight in.
-                </p>
-              )}
-              {googleError && <p className="fld__error">{googleError}</p>}
-              <div className="sheet__or"><span>or use an email address</span></div>
-            </div>
-          )}
-
-          {googleConfigured() && !isDesktopApp() && (
-            <div className="sheet__google">
-              <div ref={googleRef} />
-              {googleError && <p className="fld__error">{googleError}</p>}
-              <div className="sheet__or"><span>or use an email address</span></div>
-            </div>
-          )}
-
           <form className="sheet__form" onSubmit={submit} noValidate>
             {isSignup && (
               <div className="fld">
@@ -459,19 +279,6 @@ export default function AuthPage({ onAuthed, theme, onToggleTheme, guestExpired 
               </p>
             )}
 
-            {offline && hasServer() && !isSignup && (
-              <p className={`sheet__offline${localCopy?.hasPassword ? ' sheet__offline--ready' : ''}`}>
-                {localCopy?.hasPassword
-                  ? 'No connection — you will be signed in against the copy on this device, and your work will sync when the network is back.'
-                  : 'No connection. Sign-in works offline once you have signed in on this device with a connection at least once.'}
-              </p>
-            )}
-            {offline && hasServer() && isSignup && (
-              <p className="sheet__offline">
-                No connection — a new account has to be made on the server first.
-              </p>
-            )}
-
             {formError && <p className="sheet__alert" role="alert">{formError}</p>}
 
             <button className="sheet__submit" type="submit" disabled={busy}>
@@ -481,7 +288,7 @@ export default function AuthPage({ onAuthed, theme, onToggleTheme, guestExpired 
             <p className="sheet__switch">
               {isSignup ? 'Already have an account?' : 'New here?'}{' '}
               <button type="button" onClick={switchMode}>
-                {isSignup ? 'Sign in' : 'Create one'}
+                {isSignup ? 'Sign in' : 'Create one here'}
               </button>
             </p>
 
@@ -499,7 +306,9 @@ export default function AuthPage({ onAuthed, theme, onToggleTheme, guestExpired 
             <p className="sheet__note">
               {guestUsed
                 ? 'Guest mode gives one 10-minute session per browser, and this one has been used. Create an account to keep writing.'
-                : 'Accounts are stored in this browser only, so your pages never leave your machine. Guest mode lasts 10 minutes and its drafts are erased when the time is up.'}
+                : FREE
+                  ? 'Accounts are stored in this browser only, so your pages never leave your machine. Guest drafts are erased when you leave the guest session — create an account to keep them.'
+                  : 'Accounts are stored in this browser only, so your pages never leave your machine. Guest mode lasts 10 minutes and its drafts are erased when the time is up.'}
             </p>
           </form>
 

@@ -48,7 +48,6 @@ fs.writeFileSync(pkgPath, `${JSON.stringify(pkg, null, 2)}\n`);
 say(`${previous} → ${version}`);
 
 say('building');
-run('node scripts/google-config.cjs');
 run('npx vite build --base ./');
 run('node scripts/protect.cjs');
 

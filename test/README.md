@@ -7,7 +7,7 @@ worth more than a runner.
 Two kinds:
 
 - **Node tests** (`*.test.mjs`) check logic that has no screen — the account
-  store, the network boundary. They run in a second.
+  store. They run in a second.
 - **Electron tests** (`*.cjs`) drive the *built* app in a real window, because
   the questions they answer — is typing fast, does the editor still work when
   most of it is not on screen — cannot be answered anywhere else. They need
@@ -26,11 +26,17 @@ a time, because each wants the window to itself.
 
 | File | Asks |
 |---|---|
-| `offline.test.mjs` | Does signing in with no network work, and does it refuse the things it should? |
-| `net.test.mjs` | Which failures fall back to the device copy, and which do not? |
+| `accounts.test.mjs` | Do accounts work with no server, and can older ones still reach their scripts? |
+| `backup.test.mjs` | Does an external backup write the script and its pictures? |
+| `highlight.cjs` | Does a right click highlight what is selected, and does the colour stay with the words? |
+| `menu.cjs` | Does the menu Alt brings up hold the app's own commands, and run them? |
+| `tabs.cjs` | Can projects be switched between tabs without losing a word, or each other's undo? |
+| `roundtrip.test.mjs` | Does a backup file bring back the whole script, not just its words? |
+| `writerduet.test.mjs` | Does a WriterDuet file, which is only a list of edits, come back as its script? |
 | `perf.cjs` | How long does a keystroke take in a long script? |
 | `profile.cjs` | Where does that time go? |
 | `smoke.cjs` | Does the editor still work when only some of its pages are built? |
+| `import.cjs` | Does Import open from everywhere, at any window size, and read each format? |
 | `save.cjs` | What does one autosave of a long script cost? |
 
 ---
@@ -38,34 +44,16 @@ a time, because each wants the window to itself.
 ## Node tests
 
 ```bash
-node test/offline.test.mjs
-node test/net.test.mjs
+npm test
 ```
 
-### `offline.test.mjs` — the account copy
+### `accounts.test.mjs` — the account store
 
-Stubs `localStorage` and runs the real `src/auth/session.js`. Eleven checks,
-all passing:
-
-- nothing is on the device before the first sign-in
-- a copy appears after a server sign-in, and is marked as a copy
-- **the password itself is not stored** — the serialised record is searched for it
-- the copy is filed under the server's user id, not a new local one
-- offline sign-in returns the same account, marked `offline`
-- the stored session is marked too
-- a wrong password is refused
-- an account never seen on this device is refused, and the message says why
-- changing the password re-mirrors it
-- the old password stops working afterwards
-- re-mirroring does not leave two copies
-
-### `net.test.mjs` — the fallback boundary
-
-This is the security boundary of offline sign-in, so it is tested on its own.
-A server that **answers** is obeyed; a server that is **absent** is worked
-around. Backwards, and pulling out a network cable would be a way past a wrong
-password. Seven checks, all passing — including that "email and password do not
-match", a rate limit, and a duplicate account all refuse to fall back.
+Stubs `localStorage`, makes any network call an error, and runs the real
+`src/auth/session.js`: signing up, in and out, changing a password, guests, and
+the refusals. It also covers accounts left from when there was a server: one
+with no password can set one and reopen its own scripts, and a library that
+already belongs to somebody is never handed to anyone else.
 
 ---
 
@@ -190,12 +178,6 @@ Said plainly, so nobody mistakes a green run for coverage.
   the screen, a dialog with white text on white, or a layout that breaks at a
   narrow window. Every UI change in this project has been checked by reading it
   and by building it, not by looking at it.
-- **The server.** Nothing here talks to Supabase. Row-level security, the
-  migrations and the sync are unproven by this suite.
-- **Payment.** Still client-side, and still bypassable until a server webhook
-  decides who has paid. No test can fix that; only the webhook can.
-- **Google sign-in**, on either the web or the desktop. It needs a real Google
-  account and a real browser.
 - **Import and export.** Fountain, FDX and the PDF are checked by eye.
 - **One unexplained hitch.** In one run of thirty keystrokes, a single one took
   six seconds while the rest were about 30ms. Autosave was ruled out with

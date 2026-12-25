@@ -2,7 +2,7 @@ const { app, BrowserWindow, shell, Menu, ipcMain, dialog } = require('electron')
 const path = require('node:path');
 const fs = require('node:fs');
 const { autoUpdater } = require('electron-updater');
-const { signInWithGoogle } = require('./google-auth.cjs');
+const { setUpMenus } = require('./menu.cjs');
 
 /**
  * Kirukals as a desktop application.
@@ -24,55 +24,7 @@ const STATE = path.join(app.getPath('userData'), 'window.json');
  * beside it. Point this at wherever the site is served from — the same origin
  * that offers the download in the first place — or override it at build time.
  */
-const UPDATE_URL = process.env.KIRUKALS_UPDATE_URL || 'http://localhost:4173/downloads/';
-
-/**
- * Signing in with Google, from an app that has no web address.
- *
- * The page inside this window is loaded from disk, so there is no origin for
- * Google to redirect back to. The way round it is the way every desktop app
- * does it: send the person to their real browser, and register a URL scheme
- * that Windows will hand back to us when the browser is finished.
- */
-const SCHEME = 'kirukals';
-
-/**
- * The desktop OAuth client, written in at build time by
- * scripts/google-config.cjs. A desktop client's secret is not confidential —
- * Google says as much, and PKCE is what actually protects the exchange — but
- * it is generated rather than committed all the same.
- */
-let GOOGLE_CLIENT_ID = '';
-let GOOGLE_CLIENT_SECRET = '';
-try {
-  ({ clientId: GOOGLE_CLIENT_ID, clientSecret: GOOGLE_CLIENT_SECRET } = require('./google-config.cjs'));
-} catch {
-  /* never generated: the app runs, and simply does not offer Google */
-}
-let pendingDeepLink = null;
-
-if (isDev) {
-  // In development the executable is Electron itself, so Windows needs to be
-  // told which script to run when the scheme is opened.
-  app.setAsDefaultProtocolClient(SCHEME, process.execPath, [path.resolve(process.argv[1] || '.')]);
-} else {
-  app.setAsDefaultProtocolClient(SCHEME);
-}
-
-const deepLinkFrom = (argv) => argv.find((arg) => arg.startsWith(`${SCHEME}://`)) || null;
-
-function deliverDeepLink(url) {
-  if (!url) return;
-  const [win] = BrowserWindow.getAllWindows();
-  if (win && !win.isDestroyed()) {
-    if (win.isMinimized()) win.restore();
-    win.focus();
-    win.webContents.send('deeplink', url);
-  } else {
-    // The window is not up yet; hold it until the renderer asks.
-    pendingDeepLink = url;
-  }
-}
+const UPDATE_URL = process.env.KIRUKALS_UPDATE_URL || 'https://kirukals.in/downloads/';
 
 autoUpdater.autoDownload = false;      // ask first; a writer's connection may be metered
 autoUpdater.autoInstallOnAppQuit = true;
@@ -126,8 +78,8 @@ const SPLASH_HOLD_MS = 5000;
 
 function createSplash() {
   splash = new BrowserWindow({
-    width: 460,
-    height: 300,
+    width: 720,
+    height: 420,
     frame: false,
     resizable: false,
     movable: false,
@@ -139,13 +91,10 @@ function createSplash() {
     webPreferences: { nodeIntegration: false, contextIsolation: true },
   });
 
-  splash.loadFile(path.join(__dirname, 'splash.html'));
-  splash.once('ready-to-show', () => {
-    splash.show();
-    splash.webContents.executeJavaScript(
-      `window.postMessage({ version: ${JSON.stringify(app.getVersion())} }, '*')`,
-    ).catch(() => {});
+  splash.loadFile(path.join(__dirname, 'splash.html'), {
+    query: { v: app.getVersion() },
   });
+  splash.once('ready-to-show', () => splash?.show());
 
   return splash;
 }
@@ -232,14 +181,12 @@ function createWindow() {
   /**
    * What the page inside is allowed to ask the machine for.
    *
-   * One thing: the microphone, and only for dictation. Everything else a web
-   * page can request — the camera, the location, notifications — is refused
-   * outright, because nothing in this app has any use for them and a window
-   * that grants what it is asked is how an app ends up with a permission
-   * nobody chose to give it.
+   * Nothing. The microphone, the camera, the location, notifications: no part
+   * of this app has any use for them, and a window that grants what it is
+   * asked is how an app ends up with a permission nobody chose to give it.
    */
-  win.webContents.session.setPermissionRequestHandler((_contents, permission, done) => {
-    done(permission === 'media' || permission === 'audioCapture');
+  win.webContents.session.setPermissionRequestHandler((_contents, _permission, done) => {
+    done(false);
   });
 
   // Deliberately not maximised yet: maximize() makes a hidden window visible,
@@ -318,21 +265,13 @@ function createWindow() {
 if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
-  // Windows delivers the callback by launching the app again with the URL in
-  // its arguments; the running copy is the one that should receive it.
-  app.on('second-instance', (_event, argv) => {
+  // Opening the app twice brings the running copy forward instead.
+  app.on('second-instance', () => {
     const [win] = BrowserWindow.getAllWindows();
     if (win) {
       if (win.isMinimized()) win.restore();
       win.focus();
     }
-    deliverDeepLink(deepLinkFrom(argv));
-  });
-
-  // macOS, and Windows when the app was cold-started by the callback.
-  app.on('open-url', (event, url) => {
-    event.preventDefault();
-    deliverDeepLink(url);
   });
 
   // The renderer asks; the main process does. Nothing updates behind anyone's
@@ -439,39 +378,6 @@ if (!app.requestSingleInstanceLock()) {
     shell.showItemInFolder(filePath);
   });
 
-  // Open the sign-in page in the person's real browser, where they are
-  // probably already signed in to Google.
-  ipcMain.handle('auth:open', (_event, url) => {
-    if (typeof url === 'string' && url.startsWith('https://')) shell.openExternal(url);
-    return true;
-  });
-
-  // The whole Google sign-in, run from here: the renderer gets a token to
-  // trade, and never touches the browser or the loopback listener itself.
-  ipcMain.handle('auth:google', async (event) => {
-    try {
-      return {
-        ok: true,
-        ...(await signInWithGoogle({
-          clientId: process.env.KIRUKALS_GOOGLE_CLIENT_ID || GOOGLE_CLIENT_ID,
-          clientSecret: process.env.KIRUKALS_GOOGLE_CLIENT_SECRET || GOOGLE_CLIENT_SECRET,
-          // The window that asked. Taken from the request rather than a
-          // variable held somewhere, so the card belongs to whichever window
-          // the person is actually sitting at.
-          parentWindow: BrowserWindow.fromWebContents(event.sender),
-        })),
-      };
-    } catch (err) {
-      return { ok: false, message: String(err?.message || err) };
-    }
-  });
-
-  // A callback that arrived before the window was listening.
-  ipcMain.handle('auth:pending', () => {
-    const url = pendingDeepLink;
-    pendingDeepLink = null;
-    return url;
-  });
   ipcMain.handle('update:check', async () => {
     if (isDev) return { state: 'dev' };
     try {
@@ -497,8 +403,8 @@ if (!app.requestSingleInstanceLock()) {
   });
 
   app.whenReady().then(() => {
-    // The menu bar is hidden; the app has its own. Keep the accelerators that
-    // a window needs — copy, paste, print, quit — and nothing else.
+    // The menu bar is hidden until Alt is pressed. This is what it holds until
+    // the editor opens and sends its own menus; see menu.cjs.
     Menu.setApplicationMenu(
       Menu.buildFromTemplate([
         {
@@ -521,10 +427,10 @@ if (!app.requestSingleInstanceLock()) {
       ]),
     );
 
+    setUpMenus();
+
     createSplash();
     createWindow();
-    // Started by the callback itself: hold the URL for the renderer.
-    pendingDeepLink = deepLinkFrom(process.argv) || pendingDeepLink;
 
     app.on('activate', () => {
       if (BrowserWindow.getAllWindows().length === 0) createWindow();

@@ -201,6 +201,8 @@ const SHORTCUTS = [
   ['Alt + ↑ / ↓', 'Move the current element up or down'],
   ['↑ / ↓', 'Move between elements at the top and bottom edges'],
   ['Ctrl + Z / Ctrl + Shift + Z', 'Undo / redo'],
+  ['Ctrl + Tab / Ctrl + Shift + Tab', 'Next / previous open project (desktop app)'],
+  ['Alt', 'Show every menu in the window bar (desktop app)'],
   ['Ctrl + F', 'Find & replace'],
   ['Ctrl + P', 'Print / save as PDF'],
   ['Ctrl + S', 'Force a save (autosave runs constantly)'],
