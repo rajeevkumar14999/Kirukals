@@ -2,6 +2,7 @@
  * Builds the whole website, ready to upload.
  *
  *     npm run website               into dist-site/, for an ordinary web host
+ *     npm run website -- --pages    only the pages, into a dist-site/ already built
  *     npm run website:cloudflare    into dist-cloudflare/, for Cloudflare
  *
  *   /            these pages
@@ -26,6 +27,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { PATHS } from '../src/iconPaths.js';
+import { doodle, hero, wobble } from './doodles.mjs';
 import { FAQ, GROUPS, TOOLS } from './tools.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -77,11 +79,17 @@ const values = {
   sha256: hash('sha256', 'hex').toUpperCase(),
   chips: GROUPS.map((g) => `      <button aria-pressed="false" data-show="${g.id}">${g.label}</button>`).join('\n'),
   cards: TOOLS.map((t) => `      <li data-group="${t.group}"><a class="card" href="/app/${t.open ? `?open=${t.open}` : ''}">${icon(t.icon)}<h3>${esc(t.name)}</h3><p>${esc(t.text)}</p></a></li>`).join('\n'),
+  hero,
+  wobble,
+  arrow: doodle('arrow'),
+  arrowBack: doodle('arrow', { place: 'arrow-back' }),
+  lock: doodle('lock'),
   faq: FAQ.map(([q, a]) => `    <details><summary>${esc(q)}</summary><p>${esc(a)}</p></details>`).join('\n'),
 };
 const fill = (text, more) => text.replace(/\{\{(\w+)\}\}/g, (_, key) => ({ ...values, ...more })[key] ?? fail(`Nothing to put in {{${key}}}.`));
 
-fs.rmSync(OUT, { recursive: true, force: true });
+const PAGES = process.argv.includes('--pages');
+if (!PAGES) fs.rmSync(OUT, { recursive: true, force: true });
 fs.cpSync(path.join(HERE, 'static'), OUT, { recursive: true });
 const layout = fs.readFileSync(path.join(HERE, 'pages', 'layout.html'), 'utf8').replace(/\r\n/g, '\n');
 const page = (name, to) => {
@@ -95,6 +103,8 @@ page('download.html', 'download/index.html');
 page('404.html', '404.html');
 fs.writeFileSync(path.join(OUT, 'robots.txt'), `User-agent: *\nAllow: /\nSitemap: ${SITE}/sitemap.xml\n`);
 fs.writeFileSync(path.join(OUT, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${['/', '/download/', '/app/'].map((p) => `<url><loc>${SITE}${p}</loc></url>`).join('')}</urlset>\n`);
+
+if (PAGES) process.exit(0);
 
 /* ---------- the editor and the installer ---------- */
 
