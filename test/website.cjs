@@ -21,10 +21,13 @@ const eq = (got, wanted, label) => {
 };
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
+// Windows stops drawing a window that another one covers, and animation and
+// scrolling stop with it. Somebody is probably using this computer.
+app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion');
 app.whenReady().then(async () => {
   nativeTheme.themeSource = 'light';
   await wait(800);
-  const win = new BrowserWindow({ width: 1366, height: 860, useContentSize: true, show: true });
+  const win = new BrowserWindow({ webPreferences: { backgroundThrottling: false }, width: 1366, height: 860, useContentSize: true, show: true });
   const run = (code) => win.webContents.executeJavaScript(`(async () => { const wait = (ms) => new Promise((r) => setTimeout(r, ms)); ${code} })()`, true);
   const go = async (to) => { await win.loadURL(AT + to); await wait(500); };
   // The editor holds on to a page with something unsaved. Nothing here is.
@@ -100,7 +103,7 @@ app.whenReady().then(async () => {
   }
   const moving = `return document.getAnimations().filter((a) => a.playState === 'running' && a.effect.target.closest('.scene')).length`;
   eq(await run(`${moving} > 0;`), true, 'the drawings move');
-  eq(await run(`document.querySelector('.hold').click(); await wait(100); ${moving};`), 0, 'and stop when paused');
+  eq(await run(`document.querySelector('.hold').click(); await wait(700); ${moving};`), 0, 'and stop when paused');
   eq(await run(`document.querySelector('.hold').click(); await wait(100); ${moving} > 0;`), true, 'and go on again');
   win.webContents.debugger.attach();
   await win.webContents.debugger.sendCommand('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });

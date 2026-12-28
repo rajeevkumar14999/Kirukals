@@ -70,7 +70,10 @@ const icon = (name) => {
 
 const slug = (t) => t.name.toLowerCase().replace(/ /g, '-');
 
+const windows = `<svg class="win" viewBox="0 0 30 30" aria-hidden="true"><rect width="30" height="30" rx="6" fill="#fff"/>${[[6, 6, '#f25022'], [15.5, 6, '#7fba00'], [6, 15.5, '#00a4ef'], [15.5, 15.5, '#ffb900']].map(([x, y, fill]) => `<path fill="${fill}" d="M${x} ${y}h8.5v8.5h-8.5z"/>`).join('')}</svg>`;
+
 const values = {
+  windows,
   site: SITE,
   stamp: Date.now().toString(36),
   year: String(new Date().getFullYear()),
