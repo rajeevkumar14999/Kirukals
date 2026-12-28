@@ -2,7 +2,7 @@
  * Builds the whole website, ready to upload.
  *
  *     npm run website               into dist-site/, for an ordinary web host
- *     npm run website:cloudflare    into dist-cloudflare/, for Cloudflare Pages
+ *     npm run website:cloudflare    into dist-cloudflare/, for Cloudflare
  *
  *   /            these pages
  *   /app/        the editor, online
@@ -15,6 +15,10 @@
  * Cloudflare takes no file over 25 MB and the installer is four times that. So
  * there it lives on a GitHub release, and its address here forwards to it. The
  * app, and every link, keep asking for the same address either way.
+ *
+ * Cloudflare runs that second one itself on every push to main (wrangler.jsonc
+ * says what to publish). The installer is not in git, so there it is fetched
+ * from the release: publish the release before main names its version.
  */
 import { execSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -41,8 +45,16 @@ const feed = fs.readFileSync(path.join(DOWNLOADS, 'latest.yml'), 'utf8');
 const said = (key) => feed.match(new RegExp(`^${key}: '?([^'\\n\\r]+)`, 'm'))?.[1];
 const file = said('path');
 const version = said('version');
-if (!file || !fs.existsSync(path.join(DOWNLOADS, file))) fail(`latest.yml names ${file}, which is not in public/downloads.`);
-const installer = fs.readFileSync(path.join(DOWNLOADS, file));
+const released = (name) => `${RELEASES}/v${version}/${name}`;
+const fromRelease = async () => {
+  console.log(`  ${file} is not here, so reading it from the v${version} release.`);
+  const [exe, map] = await Promise.all([fetch(released(file)), fetch(released(`${file}.blockmap`), { method: 'HEAD' })]);
+  if (!exe.ok || !map.ok) fail(`The v${version} release on GitHub does not have ${file} and its .blockmap. Publish it first.`);
+  return Buffer.from(await exe.arrayBuffer());
+};
+const here = file && fs.existsSync(path.join(DOWNLOADS, file));
+if (!file || (!here && !CLOUDFLARE)) fail(`latest.yml names ${file}, which is not in public/downloads.`);
+const installer = here ? fs.readFileSync(path.join(DOWNLOADS, file)) : await fromRelease();
 const hash = (kind, as) => createHash(kind).update(installer).digest(as);
 if (hash('sha512', 'base64') !== said('sha512')) fail(`${file} is not the build latest.yml describes. The app would refuse it as an update.`);
 
@@ -96,7 +108,7 @@ keep('latest.yml');
 const big = [file, `${file}.blockmap`];
 if (CLOUDFLARE) {
   fs.rmSync(path.join(OUT, '.htaccess'));
-  fs.writeFileSync(path.join(OUT, '_redirects'), big.map((name) => `/downloads/${name} ${RELEASES}/v${version}/${name} 302\n`).join(''));
+  fs.writeFileSync(path.join(OUT, '_redirects'), big.map((name) => `/downloads/${name} ${released(name)} 302\n`).join(''));
   fs.writeFileSync(path.join(OUT, '_headers'), `/*
   X-Content-Type-Options: nosniff
 /downloads/latest.yml
@@ -115,5 +127,5 @@ if (CLOUDFLARE) {
 
 console.log(`\n  ${FOLDER}/ is ready: Kirukals ${version}, ${values.size}.`);
 console.log(CLOUDFLARE
-  ? `  The release v${version} on GitHub must hold these same files, from public/downloads:\n    ${big.join('\n    ')}\n  Then upload the folder to Cloudflare Pages.\n`
+  ? `  The release v${version} on GitHub must hold these same files, from public/downloads:\n    ${big.join('\n    ')}\n  Cloudflare publishes the folder on a push to main, or upload it by hand.\n`
   : "  Upload everything inside it, hidden .htaccess included, to the site's public folder.\n");
