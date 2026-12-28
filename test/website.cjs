@@ -75,6 +75,27 @@ app.whenReady().then(async () => {
       if (width === 360) await shoot(page === '/' ? 'phone' : 'phoneget');
     }
   }
+
+  // The drawings: beside the words and never on them, and still when asked.
+  const covering = `await wait(400);
+    const hold = document.querySelector('.hold').getBoundingClientRect();
+    const words = [...document.querySelectorAll('.hero h1, .hero p, .hero .btn')].flatMap((el) => { const r = document.createRange(); r.selectNodeContents(el); return el.matches('.btn') ? [el.getBoundingClientRect()] : [...r.getClientRects()].filter((b) => b.width > 20); }).concat(hold);
+    return [...document.querySelectorAll('.scene .doodle')].filter((d) => [...d.querySelectorAll('path')].some((p) => { const a = p.getBoundingClientRect(); return (a.width || a.height) && words.some((b) => a.left < b.right && a.right > b.left && a.top < b.bottom - 6 && a.bottom > b.top + 6); })).map((d) => d.className);`;
+  for (const width of [360, 600, 768, 840, 900, 1000, 1130, 1265]) {
+    win.setContentSize(width, 700);
+    await go('/');
+    eq(await run(covering), [], `no drawing covers the words or the pause button at ${width}`);
+  }
+  const moving = `return document.getAnimations().filter((a) => a.playState === 'running' && a.effect.target.closest('.scene')).length`;
+  eq(await run(`${moving} > 0;`), true, 'the drawings move');
+  eq(await run(`document.querySelector('.hold').click(); await wait(100); ${moving};`), 0, 'and stop when paused');
+  eq(await run(`document.querySelector('.hold').click(); await wait(100); ${moving} > 0;`), true, 'and go on again');
+  win.webContents.debugger.attach();
+  await win.webContents.debugger.sendCommand('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
+  await go('/');
+  eq(await run(`return [document.getAnimations().length, !!document.querySelector('.hold'), getComputedStyle(document.querySelector('.doodle .pen')).strokeDashoffset];`), [0, false, '0px'], 'for someone who asks for less motion they are finished drawings');
+  await shoot('calm');
+  win.webContents.debugger.detach();
   win.setContentSize(1366, 860);
 
   // Every card, followed into the editor.

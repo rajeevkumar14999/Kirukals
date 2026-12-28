@@ -13,5 +13,42 @@ if (chips) {
   });
 }
 
+// The drawings move only while they can be seen, lean after the pointer, and can be stopped.
+const scene = document.querySelector('.scene');
+if (scene && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  const hero = scene.parentElement;
+  const drawings = [scene, ...document.querySelectorAll('.doodle:not(.scene *)')];
+  const seen = new Set();
+  let stopped = false;
+  const settle = () => drawings.forEach((d) => d.classList.toggle('still', stopped || !seen.has(d)));
+  const watch = new IntersectionObserver((all) => {
+    for (const one of all) seen[one.isIntersecting ? 'add' : 'delete'](one.target);
+    settle();
+  }, { threshold: 0.15 });
+  drawings.forEach((d) => watch.observe(d));
+
+  hero.addEventListener('pointermove', (e) => {
+    if (stopped || e.pointerType !== 'mouse') return;
+    const box = hero.getBoundingClientRect();
+    scene.style.setProperty('--px', (0.5 - (e.clientX - box.left) / box.width).toFixed(3));
+    scene.style.setProperty('--py', (0.5 - (e.clientY - box.top) / box.height).toFixed(3));
+  });
+
+  const hold = document.createElement('button');
+  hold.className = 'hold';
+  const face = () => {
+    hold.innerHTML = `<svg viewBox="0 0 12 12" aria-hidden="true"><path d="${stopped ? 'M2 0l10 6-10 6z' : 'M1 0h3v12H1zM8 0h3v12H8z'}"/></svg>`;
+    hold.title = stopped ? 'Play the drawings' : 'Pause the drawings';
+    hold.setAttribute('aria-label', hold.title);
+  };
+  face();
+  hold.addEventListener('click', () => {
+    stopped = !stopped;
+    face();
+    settle();
+  });
+  hero.append(hold);
+}
+
 const elsewhere = document.getElementById('not-windows');
 if (elsewhere && !/Windows/.test(navigator.userAgent)) elsewhere.hidden = false;
