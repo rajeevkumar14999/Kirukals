@@ -33,10 +33,10 @@ if (chips) {
 }
 
 // The drawings move only while they can be seen, lean after the pointer, and can be stopped.
-const scene = document.querySelector('.scene');
+const scene = document.querySelector('.scene, .toss');
 if (scene && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
   const hero = scene.parentElement;
-  const drawings = [scene, ...document.querySelectorAll('.doodle:not(.scene *)')];
+  const drawings = [scene, ...document.querySelectorAll('.doodle:not(.scene *, .toss *)')];
   const seen = new Set();
   let stopped = false;
   const settle = () => drawings.forEach((d) => d.classList.toggle('still', stopped || !seen.has(d)));

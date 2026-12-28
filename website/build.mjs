@@ -27,7 +27,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { PATHS } from '../src/iconPaths.js';
-import { doodle, hero, wobble } from './doodles.mjs';
+import { doodle, drafts, hero, wobble } from './doodles.mjs';
 import { FAQ, GROUPS, TOOLS } from './tools.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -86,6 +86,7 @@ const values = {
   cards: TOOLS.map((t) => `      <li class="card" id="${slug(t)}" data-group="${t.group}">${icon(t.icon)}<h3>${esc(t.name)}</h3><p>${esc(t.text)}</p></li>`).join('\n'),
   hero,
   wobble,
+  drafts,
   arrow: doodle('arrow'),
   arrowBack: doodle('arrow', { place: 'arrow-back' }),
   lock: doodle('lock'),
