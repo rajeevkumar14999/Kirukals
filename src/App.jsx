@@ -4,6 +4,7 @@ import ProfilePage from './components/ProfilePage';
 import Dock from './components/Dock';
 import Notepad from './components/Notepad';
 import PadEditor from './components/PadEditor';
+import { takeOpenWith } from './openWith';
 import HelpDesk from './components/HelpDesk';
 import PasswordDialog from './components/PasswordDialog';
 import { buildMenus } from './menus';
@@ -1033,6 +1034,19 @@ function ScriptApp({ session, onSignOut, onGuestExpired, onOpenAdmin, onOpenProf
     setPanelOpen(true);
     setDocView(`pp:${sheet}`);
   };
+
+  // Arrived by a link to one of the tools, from the website.
+  useEffect(() => {
+    const what = takeOpenWith();
+    if (!what) return;
+    if (['locations', 'cast', 'costumes', 'shots', 'plan', 'budget', 'deck'].includes(what)) openSheet(what);
+    else if (['project', 'comments'].includes(what)) { setSection(what); setPanelOpen(true); }
+    else if (['title', 'portfolio', 'backups', 'revisions', 'watermark'].includes(what)) setDialog(what);
+    else if (what === 'export') setDialog('exportpick');
+    else if (what === 'analysis') setDocView('analysis');
+    else if (what === 'notepad') setNotepadOpen(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, on arriving
+  }, []);
 
   /** Customize, opened straight onto the page that was asked for. */
   const openSettings = (page) => setSettingsPage(page);
