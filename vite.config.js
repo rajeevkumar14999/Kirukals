@@ -29,8 +29,7 @@ export default defineConfig({
         background_color: '#0f1115',
         display: 'standalone',
         orientation: 'any',
-        start_url: '/',
-        scope: '/',
+        // start_url and scope follow `base`: the website serves the app at /app/.
         categories: ['productivity', 'entertainment'],
         icons: [
           { src: 'icon-192.png', sizes: '192x192', type: 'image/png' },

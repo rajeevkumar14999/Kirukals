@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{title}}</title>
+  <meta name="description" content="{{description}}">
+  <link rel="canonical" href="{{site}}{{path}}">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="{{title}}">
+  <meta property="og:description" content="{{description}}">
+  <meta property="og:url" content="{{site}}{{path}}">
+  <meta property="og:image" content="{{site}}/img/editor.jpg">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="theme-color" content="#ffffff">
+  <link rel="icon" href="/img/icon-192.png">
+  <link rel="preload" href="/fonts/Figtree.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/site.css?{{stamp}}">
+  <script src="/site.js?{{stamp}}" defer></script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to the page</a>
+  <header class="top">
+    <div class="wrap top__row">
+      <a class="brand" href="/"><img src="/img/icon-192.png" alt="" width="32" height="32">Kirukals</a>
+      <nav class="top__nav" aria-label="Main">
+        <a href="/#tools">Tools</a>
+        <a href="/download/">Desktop app</a>
+        <a href="/#questions">Questions</a>
+      </nav>
+      <div class="top__do">
+        <a class="btn btn--plain" href="/app/">Use online</a>
+        <a class="btn btn--main" href="/download/">Download</a>
+      </div>
+    </div>
+  </header>
+  <main id="main">
+{{body}}
+  </main>
+  <footer class="foot">
+    <div class="wrap foot__row">
+      <a class="brand" href="/"><img src="/img/icon-192.png" alt="" width="28" height="28">Kirukals</a>
+      <nav aria-label="Footer">
+        <a href="/#tools">Tools</a>
+        <a href="/download/">Download for Windows</a>
+        <a href="/app/">Use online</a>
+        <a href="/#privacy">Your scripts</a>
+        <a href="/#questions">Questions</a>
+      </nav>
+      <p>© {{year}} Kirukals. <i lang="ta-Latn">Kirukal</i> is Tamil for a scribble.</p>
+    </div>
+  </footer>
+</body>
+</html>

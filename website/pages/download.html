@@ -1,0 +1,44 @@
+<!--
+title: Download Kirukals for Windows
+description: Download the free Kirukals screenplay editor for Windows 10 and 11. Works without the internet.
+path: /download/
+-->
+<section class="wrap get">
+  <div class="get__text">
+    <h1>Kirukals for Windows</h1>
+    <p>Write and plan in a window of its own, with or without the internet. Free, with every tool included.</p>
+    <a class="btn btn--main btn--big" id="get" href="/downloads/{{file}}" download>Download, {{size}}</a>
+    <p class="get__facts">Version {{version}}, {{released}}<br>Windows 10 and 11, 64-bit</p>
+    <p class="get__else" id="not-windows" hidden>This download is for Windows. On this device, <a href="/app/">use Kirukals online</a> instead.</p>
+  </div>
+  <img src="/img/editor.jpg" width="1899" height="954" alt="Kirukals open on the first page of a screenplay">
+</section>
+
+<section class="steps">
+  <div class="wrap">
+    <h2>Installing it</h2>
+    <ol>
+      <li><h3>Open the file</h3><p>Find <b>{{file}}</b> in your Downloads folder and double-click it.</p></li>
+      <li><h3>Allow it once</h3><p>Windows may say it “protected your PC”, because the installer is not signed with a paid certificate yet. Choose <b>More info</b>, then <b>Run anyway</b>.</p></li>
+      <li><h3>Start writing</h3><p>Open Kirukals from the desktop or the Start menu, and make an account. It is kept on your computer only.</p></li>
+    </ol>
+  </div>
+</section>
+
+<section class="wrap checks">
+  <div>
+    <h2>Already have Kirukals?</h2>
+    <p>Install the new version over the old one. Your scripts, notes and settings stay as they are.</p>
+  </div>
+  <div>
+    <h2>Coming from the online editor?</h2>
+    <p>The two keep separate scripts. In the online editor choose Export, then Backup (.json), and import that file in the Windows app.</p>
+  </div>
+  <details>
+    <summary>Check that the file is genuine</summary>
+    <p>Open PowerShell in your Downloads folder and run:</p>
+    <pre>Get-FileHash .\{{file}}</pre>
+    <p>The SHA-256 hash it prints should be exactly this:</p>
+    <pre class="hash">{{sha256}}</pre>
+  </details>
+</section>

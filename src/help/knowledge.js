@@ -117,7 +117,7 @@ export const TOPICS = [
     id: 'preproduction',
     q: 'What is the Preproduction tab?',
     keywords: ['preproduction', 'production', 'preprod', 'sheets', '499'],
-    a: 'Six sheets that read from your script: **Locations**, **Actors**, **Shot division**, **Shoot plan**, **Budget** and **Pitch deck**.\n\nYou can open and read all of them for free. Editing, uploading and exporting them is the Production plan at ₹499 a month.',
+    a: `Seven sheets that read from your script: **Locations**, **Actors**, **Costumes**, **Shot division**, **Shoot plan**, **Budget** and **Pitch deck**.${FREE ? '' : '\n\nYou can open and read all of them for free. Editing, uploading and exporting them is the Production plan at ₹499 a month.'}`,
     where: 'Dock → Preprod',
   },
   {

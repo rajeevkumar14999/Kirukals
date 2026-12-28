@@ -1,0 +1,18 @@
+# For Hostinger and any other Apache or LiteSpeed host.
+ErrorDocument 404 /404.html
+Options -Indexes
+AddType text/yaml .yml
+AddType font/woff2 .woff2
+AddType application/manifest+json .webmanifest
+
+<IfModule mod_headers.c>
+  Header set X-Content-Type-Options nosniff
+  # The app's updater reads latest.yml, and sw.js is how the online editor
+  # hears of a new version. Neither may be an old copy.
+  <FilesMatch "(\.html|\.yml|sw\.js|registerSW\.js|\.webmanifest)$">
+    Header set Cache-Control "no-cache"
+  </FilesMatch>
+  <FilesMatch "\.(woff2|jpg|png)$">
+    Header set Cache-Control "public, max-age=604800"
+  </FilesMatch>
+</IfModule>
