@@ -31,7 +31,7 @@ a time, because each wants the window to itself.
 | `highlight.cjs` | Does a right click highlight what is selected, and does the colour stay with the words? |
 | `menu.cjs` | Does the menu Alt brings up hold the app's own commands, and run them? |
 | `notepad.cjs` | Does the notepad work like one, and keep every note's undo apart from the script's? |
-| `website.cjs` | Does every link on the website lead somewhere, and every tool card open its tool? Needs `npm run website` first. |
+| `website.cjs` | Does every link on the website lead somewhere, and the menu to every tool? Do the drawings keep off the words? Needs `npm run website` first. |
 | `tabs.cjs` | Can projects be switched between tabs without losing a word, or each other's undo? |
 | `roundtrip.test.mjs` | Does a backup file bring back the whole script, not just its words? |
 | `writerduet.test.mjs` | Does a WriterDuet file, which is only a list of edits, come back as its script? |
@@ -52,7 +52,7 @@ npm test
 ### `accounts.test.mjs` — the account store
 
 Stubs `localStorage`, makes any network call an error, and runs the real
-`src/auth/session.js`: signing up, in and out, changing a password, guests, and
+`src/auth/session.js`: signing up, in and out, changing a password, scripts left by an old guest session, and
 the refusals. It also covers accounts left from when there was a server: one
 with no password can set one and reopen its own scripts, and a library that
 already belongs to somebody is never handed to anyone else.

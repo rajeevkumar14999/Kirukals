@@ -24,13 +24,25 @@
     <div class="wrap top__row">
       <a class="brand" href="/"><img src="/img/icon-192.png" alt="" width="32" height="32">Kirukals</a>
       <nav class="top__nav" aria-label="Main">
-        <a href="/#tools">Tools</a>
-        <a href="/download/">Desktop app</a>
-        <a href="/#questions">Questions</a>
+        <details class="menu">
+          <summary><span class="menu__word">Tools</span><span class="menu__bars"><span class="sr">Menu</span></span></summary>
+          <div class="menu__panel">
+            <div class="wrap menu__cols">
+{{menu}}
+            </div>
+            <div class="wrap menu__pages">
+              <a data-page href="/download/">Getting started</a>
+              <a href="/#privacy">Your scripts</a>
+              <a href="/#questions">Questions</a>
+            </div>
+          </div>
+        </details>
+        <a class="top__link" data-page href="/download/">Getting started</a>
+        <a class="top__link" href="/#privacy">Your scripts</a>
+        <a class="top__link" href="/#questions">Questions</a>
       </nav>
       <div class="top__do">
-        <a class="btn btn--plain" href="/app/">Use online</a>
-        <a class="btn btn--main" href="/download/">Download</a>
+        <a class="btn btn--ink" href="/download/"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2v8M4.5 7 8 10.5 11.5 7M2.5 13.5h11"/></svg>Download</a>
       </div>
     </div>
   </header>
@@ -43,7 +55,6 @@
       <nav aria-label="Footer">
         <a href="/#tools">Tools</a>
         <a href="/download/">Download for Windows</a>
-        <a href="/app/">Use online</a>
         <a href="/#privacy">Your scripts</a>
         <a href="/#questions">Questions</a>
       </nav>

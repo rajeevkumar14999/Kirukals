@@ -76,6 +76,18 @@ app.whenReady().then(async () => {
     }
   }
 
+  // The tools menu in the top bar, on a phone and on a computer.
+  for (const width of [360, 768, 1000, 1366]) {
+    win.setContentSize(width, 780);
+    await go('/download/');
+    eq(await run(`const m = document.querySelector('.menu'); m.querySelector('summary').click(); await wait(300);
+      const p = m.querySelector('.menu__panel'), b = p.getBoundingClientRect(), bar = document.querySelector('.top__row');
+      return [m.querySelectorAll('li a').length, b.left >= 0 && b.right <= innerWidth && b.bottom <= innerHeight + 1, p.scrollWidth <= p.clientWidth, bar.scrollWidth <= bar.clientWidth, document.documentElement.scrollWidth <= innerWidth];`), [19, true, true, true, true], `the tools menu fits ${width}`);
+    if (width !== 1000) await shoot(`menu-${width}`);
+    eq(await run(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); await wait(50); return [document.querySelector('.menu').open, document.activeElement.tagName];`), [false, 'SUMMARY'], 'and Escape closes it');
+  }
+  eq(await run(`return [...document.querySelectorAll('.top [aria-current]')].map((a) => a.textContent);`), ['Getting started', 'Getting started'], 'the bar says which page this is');
+
   // The drawings: beside the words and never on them, and still when asked.
   const covering = `await wait(400);
     const hold = document.querySelector('.hold').getBoundingClientRect();
@@ -98,23 +110,14 @@ app.whenReady().then(async () => {
   win.webContents.debugger.detach();
   win.setContentSize(1366, 860);
 
-  // Every card, followed into the editor.
-  await go('/app/?open=budget');
-  await run(`[...document.querySelectorAll('button')].find((b) => /guest/i.test(b.textContent)).click(); await wait(1200);`);
-  eq(await run(`return [document.querySelector('.canvas h2, .canvas h1')?.textContent, location.search];`), ['Budget', ''], 'a card opens its tool once signed in, and only once');
+  // The menu leads to each tool's card, even one that had been filtered away.
   await go('/');
-  const cards = await run(`return [...document.querySelectorAll('.card')].map((a) => [a.querySelector('h3').textContent, new URL(a.href).searchParams.get('open')]);`);
-  const seen = `return (document.querySelector('.modal h2, .modal h3, .notepad__bar b') || document.querySelector('.canvas--sheet h2, .canvas--sheet h1') || document.querySelector('.sidebar h2, .panel h2, aside h2, aside h3'))?.textContent;`;
-  const opened = {};
-  for (const [name, open] of cards) {
-    if (!open) continue;
-    await go(`/app/?open=${open}`);
-    await wait(500);
-    // Guests are asked again in a new visit only if the session ended.
-    await run(`const g = [...document.querySelectorAll('button')].find((b) => /continue as a guest/i.test(b.textContent)); if (g) { g.click(); await wait(1000); }`);
-    opened[name] = await run(seen);
-  }
-  console.log(opened);
+  eq(await run(`document.querySelector('[data-show=write]').click(); document.querySelector('.menu summary').click();
+    [...document.querySelectorAll('.menu li a')].find((a) => a.textContent === 'Budget').click(); await wait(1200);
+    const card = document.querySelector(':target'), at = card?.getBoundingClientRect();
+    return [card?.querySelector('h3').textContent, at?.top > 60 && at?.bottom < innerHeight, document.querySelector('.menu').open];`), ['Budget', true, false], 'the menu leads to a tool');
+  await go('/');
+  eq(await run(`return [...document.querySelectorAll('.menu li a')].every((a) => document.querySelector(new URL(a.href).hash)) && !/online|guest/i.test(document.body.innerText);`), true, 'and nothing offers the online editor');
   eq(errors, [], 'nothing went wrong in the console');
   leave(bad ? 1 : 0);
 });

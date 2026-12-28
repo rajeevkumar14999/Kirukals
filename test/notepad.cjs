@@ -43,7 +43,7 @@ app.whenReady().then(async () => {
   const box = () => run(`const b = document.querySelector('.notepad').getBoundingClientRect(); return [b.x, b.y, b.width, b.height].map(Math.round);`);
 
   await load();
-  await run(`[...document.querySelectorAll('button')].find((b) => /guest/i.test(b.textContent)).click(); await wait(1500);`);
+  await run(`${require('./register.cjs')} await wait(1500);`);
   const script = await run('return row(1).value;');
 
   await click('left', await mid('.topbar__right [aria-label="Notepad"]'));

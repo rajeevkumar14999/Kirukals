@@ -70,7 +70,7 @@ app.whenReady().then(async () => {
 
   await win.loadURL(URL);
   await new Promise((r) => setTimeout(r, 1200));
-  await run(`byText('button', 'Continue as a guest').click(); await wait(1200);`);
+  await run(`${require('./register.cjs')} await wait(1200);`);
 
   let bad = 0;
   const ok = (pass, label, detail) => {

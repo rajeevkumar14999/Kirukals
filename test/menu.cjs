@@ -33,7 +33,7 @@ app.whenReady().then(async () => {
 
   await win.loadFile(path.join(__dirname, '..', 'dist', 'index.html'));
   await wait(1200);
-  await run(`[...document.querySelectorAll('button')].find((b) => /guest/i.test(b.textContent)).click(); await wait(1500);`);
+  await run(`${require('./register.cjs')} await wait(1500);`);
 
   const bar = await run(`return [...document.querySelectorAll('.menubar__title')].map((b) => b.textContent);`);
   eq(menu.items.map((m) => m.label.replace('&', '')), bar, 'the window menu has the same menus as the app');
@@ -60,7 +60,7 @@ app.whenReady().then(async () => {
   eq([item('File', 'Exit').role, item('Edit', 'Copy').role, item('View', 'Full screen').role], ['quit', 'copy', 'togglefullscreen'], "the window's own commands are still there");
 
   if (process.env.SHOT) { win.setMenuBarVisibility(true); win.setAutoHideMenuBar(false); await wait(Number(process.env.HOLD) || 500); }
-  await click('Help', 'Leave guest session');
+  await click('Help', 'Sign out');
   eq(menu.items.map((m) => m.label), ['Usual'], 'signed out, the commands go');
   app.exit(bad ? 1 : 0);
 });

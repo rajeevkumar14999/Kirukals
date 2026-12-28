@@ -1,5 +1,24 @@
 // Everything on these pages works without this file; it only adds conveniences.
 
+// The top bar lifts off once the page moves under it.
+const top_ = document.querySelector('.top');
+const lift = () => top_.classList.toggle('top--off', scrollY > 4);
+addEventListener('scroll', lift, { passive: true });
+lift();
+
+// The tools menu opens by itself (it is a <details>); this closes it.
+const menu = document.querySelector('.menu');
+document.addEventListener('click', (e) => {
+  const tool = e.target.closest('.menu li a');
+  if (tool) document.querySelector('[data-show=all]')?.click(); // its card may be filtered away
+  if (menu.open && (!menu.contains(e.target) || e.target.closest('.menu__panel a'))) menu.open = false;
+});
+document.addEventListener('keydown', (e) => {
+  if (e.key !== 'Escape' || !menu.open) return;
+  menu.open = false;
+  menu.querySelector('summary').focus();
+});
+
 const chips = document.querySelector('.chips');
 if (chips) {
   chips.hidden = false;

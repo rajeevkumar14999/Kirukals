@@ -102,7 +102,7 @@ export default function ProfilePage({ session, onExit, initialTab = 'board', ini
         <div className="admin__titles">
           <h1>{session.name}</h1>
           <p>
-            {session.email || 'Guest session'} ·{' '}
+            {session.email} ·{' '}
             {scriptCountFor(session.uid)} scripts
           </p>
         </div>

@@ -53,16 +53,6 @@ export default function PasswordDialog({ session, onClose, onDone }) {
     }
   };
 
-  if (session?.guest) {
-    return (
-      <Modal title="Change password" onClose={onClose}>
-        <p className="hint">
-          A guest session has no account and no password. Create an account to keep what you write.
-        </p>
-      </Modal>
-    );
-  }
-
   if (done) {
     return (
       <Modal title="Password changed" onClose={onClose}>

@@ -37,8 +37,20 @@ await S.changePassword({ uid: made.uid, currentPassword: PW, newPassword: 'a new
 ok(await refusal(S.signIn({ email: 'asha@example.com', password: PW })), 'the old password stops working');
 ok((await S.signIn({ email: 'asha@example.com', password: 'a new one entirely' })).uid === made.uid, 'the new one works');
 
-const guest = S.startGuestSession();
-ok(guest.guest && S.currentSession().uid === 'guest', 'a guest session starts');
+console.log('guest sessions, from when there were any');
+S.signOut();
+sessionStorage.setItem('kirukals.session', JSON.stringify({ uid: 'guest', guest: true }));
+ok(S.startGuestSession === undefined && S.currentSession() === null, 'a guest has to register like anybody else');
+put('kirukals.index.guest', [{ id: 'g1' }, { id: 'g2' }]);
+localStorage.setItem('kirukals.doc.guest.g1', 'one'); localStorage.setItem('kirukals.doc.guest.g2', 'two');
+const real = localStorage.setItem;
+localStorage.setItem = (k, v) => { if (k.endsWith('.g2') && !k.includes('guest')) throw new Error('full'); real(k, v); };
+await S.signUp({ name: 'Full', email: 'full@example.com', password: PW });
+localStorage.setItem = real;
+ok(localStorage.getItem('kirukals.doc.guest.g1') === 'one' && localStorage.getItem('kirukals.doc.guest.g2') === 'two' && localStorage.getItem('kirukals.index.guest'), 'with no room to move them, their scripts stay whole');
+const taker = await S.signUp({ name: 'New', email: 'new@example.com', password: PW });
+ok(JSON.parse(localStorage.getItem(`kirukals.index.${taker.uid}`)).length === 2 && localStorage.getItem(`kirukals.doc.${taker.uid}.g2`) === 'two', 'the next account made here takes their scripts');
+ok(!localStorage.getItem('kirukals.index.guest') && !localStorage.getItem('kirukals.doc.guest.g1'), 'and nobody else can');
 
 console.log('accounts from when there was a server');
 localStorage.clear(); sessionStorage.clear();
