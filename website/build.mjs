@@ -1,7 +1,8 @@
 /**
- * Builds the whole website into dist-site/, ready to upload.
+ * Builds the whole website, ready to upload.
  *
- *     npm run website
+ *     npm run website               into dist-site/, for an ordinary web host
+ *     npm run website:cloudflare    into dist-cloudflare/, for Cloudflare Pages
  *
  *   /            these pages
  *   /app/        the editor, online
@@ -10,6 +11,10 @@
  *
  * The version, size, date and hash on the pages are read from the installer
  * being published, so they cannot disagree with it.
+ *
+ * Cloudflare takes no file over 25 MB and the installer is four times that. So
+ * there it lives on a GitHub release, and its address here forwards to it. The
+ * app, and every link, keep asking for the same address either way.
  */
 import { execSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -21,9 +26,12 @@ import { FAQ, GROUPS, TOOLS } from './tools.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.join(HERE, '..');
-const OUT = path.join(ROOT, 'dist-site');
+const CLOUDFLARE = process.argv.includes('--cloudflare');
+const FOLDER = CLOUDFLARE ? 'dist-cloudflare' : 'dist-site';
+const OUT = path.join(ROOT, FOLDER);
 const DOWNLOADS = path.join(ROOT, 'public', 'downloads');
 const SITE = 'https://kirukals.in';
+const RELEASES = 'https://github.com/rajeevkumar14999/Kirukals/releases/download';
 const fail = (text) => { console.error(`\n  ${text}\n`); process.exit(1); };
 
 /* ---------- the installer ---------- */
@@ -78,11 +86,34 @@ fs.writeFileSync(path.join(OUT, 'sitemap.xml'), `<?xml version="1.0" encoding="U
 
 /* ---------- the editor and the installer ---------- */
 
-execSync('npx vite build --base /app/ --outDir dist-site/app --emptyOutDir', {
+execSync(`npx vite build --base /app/ --outDir ${FOLDER}/app --emptyOutDir`, {
   cwd: ROOT, stdio: ['ignore', 'ignore', 'inherit'], env: { ...process.env, VITE_DOWNLOAD_URL: '/downloads/' },
 });
 fs.rmSync(path.join(OUT, 'app', 'downloads'), { recursive: true, force: true }); // served once, from /downloads/
 fs.mkdirSync(path.join(OUT, 'downloads'));
-for (const name of [file, `${file}.blockmap`, 'latest.yml']) fs.copyFileSync(path.join(DOWNLOADS, name), path.join(OUT, 'downloads', name));
+const keep = (name) => fs.copyFileSync(path.join(DOWNLOADS, name), path.join(OUT, 'downloads', name));
+keep('latest.yml');
+const big = [file, `${file}.blockmap`];
+if (CLOUDFLARE) {
+  fs.rmSync(path.join(OUT, '.htaccess'));
+  fs.writeFileSync(path.join(OUT, '_redirects'), big.map((name) => `/downloads/${name} ${RELEASES}/v${version}/${name} 302\n`).join(''));
+  fs.writeFileSync(path.join(OUT, '_headers'), `/*
+  X-Content-Type-Options: nosniff
+/downloads/latest.yml
+  Cache-Control: no-cache
+/app/sw.js
+  Cache-Control: no-cache
+/fonts/*
+  Cache-Control: public, max-age=604800
+/img/*
+  Cache-Control: public, max-age=604800
+`);
+  for (const name of fs.readdirSync(OUT, { recursive: true })) {
+    if (fs.statSync(path.join(OUT, name)).size > 25 * 1048576) fail(`${name} is over Cloudflare's 25 MB.`);
+  }
+} else big.forEach(keep);
 
-console.log(`\n  dist-site/ is ready: Kirukals ${version}, ${values.size}.\n  Upload everything inside it, hidden .htaccess included, to the site's public folder.\n`);
+console.log(`\n  ${FOLDER}/ is ready: Kirukals ${version}, ${values.size}.`);
+console.log(CLOUDFLARE
+  ? `  The release v${version} on GitHub must hold these same files, from public/downloads:\n    ${big.join('\n    ')}\n  Then upload the folder to Cloudflare Pages.\n`
+  : "  Upload everything inside it, hidden .htaccess included, to the site's public folder.\n");

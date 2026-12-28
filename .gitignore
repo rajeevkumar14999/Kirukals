@@ -11,6 +11,8 @@ node_modules
 dist
 dist-ssr
 dist-site
+dist-cloudflare
+.wrangler
 *.local
 
 # Editor directories and files
