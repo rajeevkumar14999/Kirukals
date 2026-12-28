@@ -2,13 +2,14 @@
  * Builds the whole website, ready to upload.
  *
  *     npm run website               into dist-site/, for an ordinary web host
- *     npm run website -- --pages    only the pages, into a dist-site/ already built
  *     npm run website:cloudflare    into dist-cloudflare/, for Cloudflare
  *
  *   /            these pages
- *   /app/        the editor, online
  *   /downloads/  the current installer, and the file the installed app asks
  *                for updates
+ *
+ * There was an online editor at /app/ for its first day; that address now leads
+ * to the download.
  *
  * The version, size, date and hash on the pages are read from the installer
  * being published, so they cannot disagree with it.
@@ -21,7 +22,6 @@
  * says what to publish). The installer is not in git, so there it is fetched
  * from the release: publish the release before main names its version.
  */
-import { execSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -68,6 +68,8 @@ const icon = (name) => {
   return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${PATHS[name]}"/></svg>`;
 };
 
+const slug = (t) => t.name.toLowerCase().replace(/ /g, '-');
+
 const values = {
   site: SITE,
   stamp: Date.now().toString(36),
@@ -78,52 +80,44 @@ const values = {
   released: new Date(said('releaseDate')).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }),
   sha256: hash('sha256', 'hex').toUpperCase(),
   chips: GROUPS.map((g) => `      <button aria-pressed="false" data-show="${g.id}">${g.label}</button>`).join('\n'),
-  cards: TOOLS.map((t) => `      <li data-group="${t.group}"><a class="card" href="/app/${t.open ? `?open=${t.open}` : ''}">${icon(t.icon)}<h3>${esc(t.name)}</h3><p>${esc(t.text)}</p></a></li>`).join('\n'),
+  cards: TOOLS.map((t) => `      <li class="card" id="${slug(t)}" data-group="${t.group}">${icon(t.icon)}<h3>${esc(t.name)}</h3><p>${esc(t.text)}</p></li>`).join('\n'),
   hero,
   wobble,
   arrow: doodle('arrow'),
   arrowBack: doodle('arrow', { place: 'arrow-back' }),
   lock: doodle('lock'),
+  menu: GROUPS.map((g) => `              <div data-group="${g.id}"><h2>${g.label}</h2><ul>${TOOLS.filter((t) => t.group === g.id).map((t) => `<li><a href="/#${slug(t)}">${icon(t.icon)}${esc(t.name)}</a></li>`).join('')}</ul></div>`).join('\n'),
   faq: FAQ.map(([q, a]) => `    <details><summary>${esc(q)}</summary><p>${esc(a)}</p></details>`).join('\n'),
 };
 const fill = (text, more) => text.replace(/\{\{(\w+)\}\}/g, (_, key) => ({ ...values, ...more })[key] ?? fail(`Nothing to put in {{${key}}}.`));
 
-const PAGES = process.argv.includes('--pages');
-if (!PAGES) fs.rmSync(OUT, { recursive: true, force: true });
+fs.rmSync(OUT, { recursive: true, force: true });
 fs.cpSync(path.join(HERE, 'static'), OUT, { recursive: true });
 const layout = fs.readFileSync(path.join(HERE, 'pages', 'layout.html'), 'utf8').replace(/\r\n/g, '\n');
 const page = (name, to) => {
   const [, head, body] = fs.readFileSync(path.join(HERE, 'pages', name), 'utf8').replace(/\r\n/g, '\n').match(/^<!--\n([\s\S]*?)-->\n([\s\S]*)$/);
   const about = Object.fromEntries(head.trim().split('\n').map((l) => [l.slice(0, l.indexOf(':')), esc(l.slice(l.indexOf(':') + 1).trim())]));
   fs.mkdirSync(path.dirname(path.join(OUT, to)), { recursive: true });
-  fs.writeFileSync(path.join(OUT, to), fill(layout, { ...about, body: fill(body) }));
+  fs.writeFileSync(path.join(OUT, to), fill(layout, { ...about, body: fill(body) }).replaceAll(`data-page href="${about.path}"`, `aria-current="page" href="${about.path}"`).replaceAll(' data-page ', ' '));
 };
 page('index.html', 'index.html');
 page('download.html', 'download/index.html');
 page('404.html', '404.html');
 fs.writeFileSync(path.join(OUT, 'robots.txt'), `User-agent: *\nAllow: /\nSitemap: ${SITE}/sitemap.xml\n`);
-fs.writeFileSync(path.join(OUT, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${['/', '/download/', '/app/'].map((p) => `<url><loc>${SITE}${p}</loc></url>`).join('')}</urlset>\n`);
+fs.writeFileSync(path.join(OUT, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${['/', '/download/'].map((p) => `<url><loc>${SITE}${p}</loc></url>`).join('')}</urlset>\n`);
 
-if (PAGES) process.exit(0);
+/* ---------- the installer, where the pages and the app look for it ---------- */
 
-/* ---------- the editor and the installer ---------- */
-
-execSync(`npx vite build --base /app/ --outDir ${FOLDER}/app --emptyOutDir`, {
-  cwd: ROOT, stdio: ['ignore', 'ignore', 'inherit'], env: { ...process.env, VITE_DOWNLOAD_URL: '/downloads/' },
-});
-fs.rmSync(path.join(OUT, 'app', 'downloads'), { recursive: true, force: true }); // served once, from /downloads/
 fs.mkdirSync(path.join(OUT, 'downloads'));
 const keep = (name) => fs.copyFileSync(path.join(DOWNLOADS, name), path.join(OUT, 'downloads', name));
 keep('latest.yml');
 const big = [file, `${file}.blockmap`];
 if (CLOUDFLARE) {
   fs.rmSync(path.join(OUT, '.htaccess'));
-  fs.writeFileSync(path.join(OUT, '_redirects'), big.map((name) => `/downloads/${name} ${released(name)} 302\n`).join(''));
+  fs.writeFileSync(path.join(OUT, '_redirects'), '/app/* /download/ 302\n' + big.map((name) => `/downloads/${name} ${released(name)} 302\n`).join(''));
   fs.writeFileSync(path.join(OUT, '_headers'), `/*
   X-Content-Type-Options: nosniff
 /downloads/latest.yml
-  Cache-Control: no-cache
-/app/sw.js
   Cache-Control: no-cache
 /fonts/*
   Cache-Control: public, max-age=604800

@@ -1,7 +1,7 @@
 import { makeElement } from './elements';
 import { normaliseElement } from './markup';
 
-// Every signed-in account (and the guest) gets its own script library, keyed by
+// Every account gets its own script library, keyed by
 // the session's uid. `setScope` must run before anything else touches storage.
 let scope = 'guest';
 
@@ -45,14 +45,33 @@ function adoptLegacyLibrary() {
   localStorage.setItem(LEGACY_DONE, '1');
 }
 
-// Guest work is deliberately temporary — clear it when the guest signs out.
-export function clearScope(uid) {
-  const prev = scope;
-  scope = uid || 'guest';
-  for (const entry of loadIndex()) localStorage.removeItem(DOC_KEY(entry.id));
-  localStorage.removeItem(INDEX_KEY());
-  localStorage.removeItem(TABS_KEY());
-  scope = prev;
+/**
+ * There used to be a guest session, and closing the app without leaving it left
+ * its scripts on the disk under 'guest'. The next account made here takes them.
+ */
+export function adoptGuestLibrary(uid) {
+  const from = (id) => `kirukals.doc.guest.${id}`;
+  const to = (id) => `kirukals.doc.${uid}.${id}`;
+  const moved = [];
+  // Taken away before it is put down, so a nearly full disk has room for it.
+  const move = (doc, a, b) => { localStorage.removeItem(a); localStorage.setItem(b, doc); };
+  try {
+    const entries = JSON.parse(localStorage.getItem('kirukals.index.guest')) || [];
+    if (!entries.length) return;
+    const own = JSON.parse(localStorage.getItem(`kirukals.index.${uid}`)) || [];
+    for (const { id } of entries) {
+      const doc = localStorage.getItem(from(id));
+      if (!doc) continue;
+      moved.push([id, doc]);
+      move(doc, from(id), to(id));
+    }
+    localStorage.setItem(`kirukals.index.${uid}`, JSON.stringify([...entries, ...own]));
+    localStorage.removeItem('kirukals.index.guest');
+    localStorage.removeItem('kirukals.tabs.guest');
+  } catch {
+    // No room, or nothing readable: everything goes back, for another try later.
+    for (const [id, doc] of moved) move(doc, to(id), from(id));
+  }
 }
 
 /**

@@ -278,7 +278,6 @@ body {
   font-weight: 700;
   letter-spacing: 0.02em;
 }
-.avatar--guest { background: var(--bg-3); border: 1px solid var(--line); color: var(--text-dim); }
 .avatar:hover { filter: brightness(1.08); }
 
 /* ----------------------------- notices ---------------------------- */

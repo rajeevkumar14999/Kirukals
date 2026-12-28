@@ -15,7 +15,7 @@ import { DOC_LANGUAGES, UI_LANGUAGES } from './settings';
  */
 export function buildMenus(ctx) {
   const {
-    doc, session, prefs, setPrefs, active, pinned,
+    doc, prefs, setPrefs, active, pinned,
     canUndo, canRedo, undo, redo,
     section, panelOpen, setSection, setPanelOpen,
     setDialog, setDocView, openSheet, setActiveType, openSettings,
@@ -231,16 +231,12 @@ export function buildMenus(ctx) {
         { label: 'Keyboard shortcuts', run: () => setDialog('shortcuts') },
         { sep: true },
         { label: 'Profile & community', run: () => onOpenProfile('board') },
-        ...(session.guest
-          ? []
-          : [
-              { label: 'Change password…', run: () => setDialog('password') },
-            ]),
+        { label: 'Change password…', run: () => setDialog('password') },
         ...(isDesktopApp()
           ? [{ label: 'Check for updates…', run: () => onOpenProfile('update') }]
           : []),
         { sep: true },
-        { label: session.guest ? 'Leave guest session' : 'Sign out', run: onSignOut },
+        { label: 'Sign out', run: onSignOut },
       ],
     },
   ];

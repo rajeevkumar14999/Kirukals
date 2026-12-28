@@ -43,7 +43,7 @@ app.whenReady().then(async () => {
   const ready = async () => { await win.loadURL(URL); await new Promise((r) => setTimeout(r, 1500)); };
 
   await ready();
-  await run(`[...document.querySelectorAll('button')].find((b) => /guest/i.test(b.textContent)).click(); await wait(1500);`);
+  await run(`${require('./register.cjs')} await wait(1500);`);
   await run(`const file = (name, text) => new File([text], name);
     for (const [name, line] of [['alpha', 'INT. ALPHA - DAY'], ['beta', 'INT. BETA - DAY']]) {
       const input = document.querySelector('input[type=file]'); const dt = new DataTransfer();

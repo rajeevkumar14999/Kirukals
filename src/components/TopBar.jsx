@@ -94,18 +94,7 @@ export default function TopBar({
           <b>{stats.pageCount}</b> pp <i aria-hidden="true">/</i> <b>~{stats.runtime}</b> min
         </span>
 
-        {session?.guest ? (
-          // A guest cannot subscribe, so this is a warning rather than a button:
-          // when it reaches zero their drafts are erased.
-          trialMs != null && (
-            <span
-              className={`plan-chip plan-chip--guest${trialMs < 2 * 60_000 ? ' plan-chip--urgent' : ''}`}
-              title="Guest drafts are erased when the 10 minutes are up. Create an account to keep them."
-            >
-              Guest · {formatLeft(trialMs)}
-            </span>
-          )
-        ) : (
+        {(
           // Status only. The chip
           // appears only when it has something true to report.
           (subscription?.status === 'active' ||
@@ -171,18 +160,18 @@ export default function TopBar({
 
         <div className="menu" ref={accountRef}>
           <button
-            className={`avatar${session?.guest ? ' avatar--guest' : ''}`}
+            className="avatar"
             onClick={() => setAccount((a) => !a)}
             title={session?.name}
             aria-label="Account"
           >
-            {session?.guest ? 'G' : initials}
+            {initials}
           </button>
           {account && (
             <ul className="menu__list menu__list--account">
               <li className="account__head">
                 <b>{session?.name}</b>
-                <span>{session?.guest ? 'Guest session — drafts clear on sign out' : session?.email}</span>
+                <span>{session?.email}</span>
                 {/* Nothing to say about syncing: the scripts are on this
                     machine and have never been anywhere else. */}
                 <em className="account__sync">On this computer</em>
@@ -192,13 +181,11 @@ export default function TopBar({
                   Profile &amp; community
                 </button>
               </li>
-              {!session?.guest && (
-                <li>
-                  <button onClick={() => { setAccount(false); onChangePassword(); }}>
-                    Change password
-                  </button>
-                </li>
-              )}
+              <li>
+                <button onClick={() => { setAccount(false); onChangePassword(); }}>
+                  Change password
+                </button>
+              </li>
               {isAdmin(session) && (
                 <li className="menu__sep">
                   <button onClick={() => { setAccount(false); onOpenAdmin(); }}>Admin dashboard</button>
@@ -206,7 +193,7 @@ export default function TopBar({
               )}
               <li className="menu__sep">
                 <button onClick={() => { setAccount(false); onSignOut(); }}>
-                  {session?.guest ? 'Leave guest session' : 'Sign out'}
+                  Sign out
                 </button>
               </li>
             </ul>

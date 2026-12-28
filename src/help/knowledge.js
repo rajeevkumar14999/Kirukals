@@ -216,10 +216,10 @@ export const TOPICS = [
   {
     id: 'trial',
     q: 'How long is the free trial?',
-    keywords: ['trial', 'free', 'ten minutes', 'guest', 'expired'],
+    keywords: ['trial', 'free', 'ten minutes', 'expired'],
     a: FREE
-      ? 'There is no trial and no time limit — Kirukals is free. A guest session keeps its drafts only until you leave it; create an account to keep what you write.'
-      : 'Ten minutes of writing per account, counted only while the tab is open. A guest session also gets ten minutes, but its drafts are erased when the time is up — create an account if you want to keep what you write.',
+      ? 'There is no trial and no time limit — Kirukals is free.'
+      : 'Ten minutes of writing per account, counted only while the tab is open.',
   },
   {
     id: 'community',

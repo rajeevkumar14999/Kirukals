@@ -322,32 +322,7 @@
   text-underline-offset: 3px;
 }
 
-.sheet__or {
-  position: relative;
-  text-align: center;
-  margin: 2px 0;
-  border-top: 1px solid color-mix(in srgb, var(--ink) 12%, transparent);
-}
-.sheet__or span {
-  position: relative;
-  top: -9px;
-  background: var(--paper);
-  color: color-mix(in srgb, var(--ink) 45%, transparent);
-  font-size: 11px;
-  padding: 0 10px;
-}
 
-.sheet__guest {
-  background: none;
-  border: 1px solid color-mix(in srgb, var(--ink) 22%, transparent);
-  border-radius: 6px;
-  color: var(--ink);
-  cursor: pointer;
-  font-family: var(--ui-font);
-  font-size: 13px;
-  padding: 10px;
-}
-.sheet__guest:hover:not(:disabled) { border-color: var(--ink); }
 
 .sheet__note {
   color: color-mix(in srgb, var(--ink) 50%, transparent);
@@ -386,17 +361,6 @@
   .sample__caret { animation: none; }
 }
 
-/* A guest whose ten minutes ran out lands back here — say why. */
-.sheet__expired {
-  background: color-mix(in srgb, var(--accent) 16%, transparent);
-  border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
-  border-radius: 6px;
-  color: var(--ink);
-  font-size: 12px;
-  line-height: 1.5;
-  margin: 0 0 18px;
-  padding: 9px 11px;
-}
 
 /* Said rather than offered: the installed app does not keep anyone signed in. */
 .remember--fixed { color: var(--text-dim); font-size: 12px; line-height: 1.5; }

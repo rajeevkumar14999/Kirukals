@@ -13,7 +13,7 @@
  * somebody who already has the machine.
  */
 
-import { scriptCountFor } from '../screenplay/storage.js';
+import { adoptGuestLibrary, scriptCountFor } from '../screenplay/storage.js';
 
 const USERS_KEY = 'kirukals.users';
 const SESSION_KEY = 'kirukals.session';
@@ -161,6 +161,7 @@ export async function signUp({ name, email, password }) {
     createdAt: Date.now(),
   };
   writeUsers([...users, user]);
+  adoptGuestLibrary(user.id);
   return startSession(user, true);
 }
 
@@ -186,7 +187,6 @@ function startSession(user, remember) {
     role: user.role || 'member',
     provider: user.provider || 'password',
     picture: user.picture || '',
-    guest: false,
     startedAt: Date.now(),
   };
   const store = remember ? localStorage : sessionStorage;
@@ -218,18 +218,13 @@ export async function changePassword({ uid, currentPassword, newPassword }) {
   return true;
 }
 
-export function startGuestSession() {
-  const session = { uid: 'guest', name: 'Guest writer', email: '', role: 'guest', guest: true, startedAt: Date.now() };
-  sessionStorage.setItem(SESSION_KEY, JSON.stringify(session));
-  localStorage.removeItem(SESSION_KEY);
-  return session;
-}
-
 export function currentSession() {
   for (const store of [sessionStorage, localStorage]) {
     try {
       const raw = store.getItem(SESSION_KEY);
-      if (raw) return JSON.parse(raw);
+      const session = raw && JSON.parse(raw);
+      // A guest session from an older version: they register like anybody else.
+      if (session && !session.guest) return session;
     } catch {
       /* ignore malformed session */
     }

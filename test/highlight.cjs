@@ -34,7 +34,7 @@ app.whenReady().then(async () => {
 
   await win.loadFile(path.join(__dirname, '..', 'dist', 'index.html'));
   await wait(1200);
-  await run(`[...document.querySelectorAll('button')].find((b) => /guest/i.test(b.textContent)).click(); await wait(1500);`);
+  await run(`${require('./register.cjs')} await wait(1500);`);
 
   // "Rain streaks the window. MAYA, 30s, ..."
   await run(`row(1).focus(); row(1).setSelectionRange(5, 12);`);

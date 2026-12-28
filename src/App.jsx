@@ -4,7 +4,6 @@ import ProfilePage from './components/ProfilePage';
 import Dock from './components/Dock';
 import Notepad from './components/Notepad';
 import PadEditor from './components/PadEditor';
-import { takeOpenWith } from './openWith';
 import HelpDesk from './components/HelpDesk';
 import PasswordDialog from './components/PasswordDialog';
 import { buildMenus } from './menus';
@@ -56,8 +55,6 @@ import { unreadCount } from './community/store';
 import { getInstallPrompt, install, isInstalled, onInstallable } from './install';
 import { applyPendingUpdate, dismissUpdate, onUpdateReady, updatePending } from './update';
 
-// Read once by the sign-in page to explain why a guest was thrown out.
-export const GUEST_EXPIRED_FLAG = 'kirukals.guestExpired';
 import { FindReplaceDialog, ShortcutsDialog, TitlePageDialog, WatermarkDialog } from './components/Dialogs';
 import ProjectTabs from './components/ProjectTabs';
 import { useSettled } from './hooks/useSettled';
@@ -78,7 +75,6 @@ import {
 import {
   StorageFullError,
   blankDoc,
-  clearScope,
   deleteDoc,
   loadDoc,
   loadIndex,
@@ -140,24 +136,19 @@ export default function App() {
     ensureTrial(next.uid);
   };
 
-  const leave = ({ guestExpired = false } = {}) => {
+  const leave = () => {
     endSession();
-    // A guest has nowhere to sign back in to, so their drafts go with them.
     // The trial clock deliberately survives sign-out — that is what makes the
     // ten minutes per account rather than per login.
-    if (session?.guest) clearScope(session.uid);
-    if (guestExpired) sessionStorage.setItem(GUEST_EXPIRED_FLAG, '1');
     signOut();
     setSession(null);
     setView('editor');
   };
 
   if (!session) {
-    const guestExpired = sessionStorage.getItem(GUEST_EXPIRED_FLAG) === '1';
     return (
       <AuthPage
         onAuthed={enter}
-        guestExpired={guestExpired}
         theme={prefs.theme}
         onToggleTheme={() => setPrefs((p) => ({ ...p, theme: p.theme === 'dark' ? 'light' : 'dark' }))}
       />
@@ -185,7 +176,6 @@ export default function App() {
       key={session.uid}
       session={session}
       onSignOut={leave}
-      onGuestExpired={() => leave({ guestExpired: true })}
       onOpenAdmin={() => setView('admin')}
       onOpenProfile={(tab = 'board', threadId = null) => {
         setProfileTab(tab);
@@ -198,7 +188,7 @@ export default function App() {
   );
 }
 
-function ScriptApp({ session, onSignOut, onGuestExpired, onOpenAdmin, onOpenProfile, prefs, setPrefs }) {
+function ScriptApp({ session, onSignOut, onOpenAdmin, onOpenProfile, prefs, setPrefs }) {
   const [index, setIndex] = useState(() => loadIndex());
   const [savedAt, setSavedAt] = useState(null);
   const [dialog, setDialog] = useState(null); // 'title' | 'find' | 'shortcuts'
@@ -327,18 +317,13 @@ function ScriptApp({ session, onSignOut, onGuestExpired, onOpenAdmin, onOpenProf
    */
   const locked = !exempt && trialMs <= 0 && !paid;
 
-  // A guest cannot subscribe, so their time ending erases the session instead.
-  useEffect(() => {
-    if (locked && session.guest) onGuestExpired();
-  }, [locked, session.guest, onGuestExpired]);
-
   // While locked, re-read the ledger so an approval on this device lifts the
   // lock without the writer having to reload.
   useEffect(() => {
-    if (!locked || session.guest) return undefined;
+    if (!locked) return undefined;
     const timer = setInterval(() => setBillingTick((t) => t + 1), 4000);
     return () => clearInterval(timer);
-  }, [locked, session.guest]);
+  }, [locked]);
 
   useEffect(() => {
     const timer = setInterval(() => setUnread(unreadCount(session.uid)), 5000);
@@ -1035,19 +1020,6 @@ function ScriptApp({ session, onSignOut, onGuestExpired, onOpenAdmin, onOpenProf
     setDocView(`pp:${sheet}`);
   };
 
-  // Arrived by a link to one of the tools, from the website.
-  useEffect(() => {
-    const what = takeOpenWith();
-    if (!what) return;
-    if (['locations', 'cast', 'costumes', 'shots', 'plan', 'budget', 'deck'].includes(what)) openSheet(what);
-    else if (['project', 'comments'].includes(what)) { setSection(what); setPanelOpen(true); }
-    else if (['title', 'portfolio', 'backups', 'revisions', 'watermark'].includes(what)) setDialog(what);
-    else if (what === 'export') setDialog('exportpick');
-    else if (what === 'analysis') setDocView('analysis');
-    else if (what === 'notepad') setNotepadOpen(true);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, on arriving
-  }, []);
-
   /** Customize, opened straight onto the page that was asked for. */
   const openSettings = (page) => setSettingsPage(page);
 
@@ -1065,7 +1037,7 @@ function ScriptApp({ session, onSignOut, onGuestExpired, onOpenAdmin, onOpenProf
   }, [redo]);
 
   const menus = buildMenus({
-    doc, session, prefs, setPrefs, active, pinned,
+    doc, prefs, setPrefs, active, pinned,
     canUndo, canRedo, undo: stepBack, redo: stepForward,
     section, panelOpen, setSection, setPanelOpen,
     setDialog, setDocView, openSheet, setActiveType, openSettings,
@@ -1224,7 +1196,7 @@ function ScriptApp({ session, onSignOut, onGuestExpired, onOpenAdmin, onOpenProf
         </div>
       )}
 
-      {!session.guest && prefs.notifyChat !== false && (
+      {prefs.notifyChat !== false && (
         <ChatToasts session={session} onOpen={(threadId) => onOpenProfile('chat', threadId)} />
       )}
 

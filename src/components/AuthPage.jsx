@@ -1,6 +1,4 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { guestTrialSpent } from '../billing/trial';
-import { FREE } from '../billing/free';
 import { isDesktopApp } from '../downloads';
 import {
   accountsExist,
@@ -8,7 +6,6 @@ import {
   passwordStrength,
   signIn,
   signUp,
-  startGuestSession,
 } from '../auth/session';
 import '../styles/auth.css';
 
@@ -50,9 +47,7 @@ function useTypewriter(enabled) {
   });
 }
 
-export default function AuthPage({ onAuthed, theme, onToggleTheme, guestExpired }) {
-  // Guest mode is a single ten-minute window per browser.
-  const guestUsed = !FREE && guestTrialSpent();
+export default function AuthPage({ onAuthed, theme, onToggleTheme }) {
   // Somebody arriving at a device with no accounts on it is here to make one.
   const [mode, setMode] = useState(() => (accountsExist() ? 'signin' : 'signup'));
   const [values, setValues] = useState({ name: '', email: '', password: '', confirm: '' });
@@ -167,7 +162,7 @@ export default function AuthPage({ onAuthed, theme, onToggleTheme, guestExpired 
           <ul className="auth__points">
             <li>Tab and Enter move you through every element</li>
             <li>Scene navigator, cast breakdown and page count as you type</li>
-            <li>Your drafts stay in this browser — no cloud, no lock-in</li>
+            <li>Your drafts stay on this computer — no cloud, no lock-in</li>
           </ul>
         </div>
       </section>
@@ -178,13 +173,6 @@ export default function AuthPage({ onAuthed, theme, onToggleTheme, guestExpired 
           <span className="sheet__holes" aria-hidden="true" />
 
           <p className="sheet__slug">{isSignup ? 'FADE IN:' : 'INT. YOUR DESK - CONTINUOUS'}</p>
-
-          {guestExpired && (
-            <p className="sheet__expired" role="status">
-              Your 10-minute guest session ended and its drafts were erased. Create an account —
-              accounts keep their work, and their own 10 free minutes.
-            </p>
-          )}
 
           <header className="sheet__head">
             <h2 className="sheet__title">{isSignup ? 'New Writer' : 'Welcome Back'}</h2>
@@ -282,33 +270,20 @@ export default function AuthPage({ onAuthed, theme, onToggleTheme, guestExpired 
             {formError && <p className="sheet__alert" role="alert">{formError}</p>}
 
             <button className="sheet__submit" type="submit" disabled={busy}>
-              {busy ? 'One moment…' : isSignup ? 'Create account' : 'Sign in'}
+              {busy ? 'One moment…' : isSignup ? 'Register' : 'Sign in'}
             </button>
 
             <p className="sheet__switch">
-              {isSignup ? 'Already have an account?' : 'New here?'}{' '}
+              {isSignup ? 'Already registered here?' : 'New here?'}{' '}
               <button type="button" onClick={switchMode}>
-                {isSignup ? 'Sign in' : 'Create one here'}
+                {isSignup ? 'Sign in' : 'Register here'}
               </button>
             </p>
 
-            <div className="sheet__or"><span>or</span></div>
-
-            <button
-              type="button"
-              className="sheet__guest"
-              onClick={() => onAuthed(startGuestSession())}
-              disabled={busy || guestUsed}
-              title={guestUsed ? 'The guest session on this browser has been used' : undefined}
-            >
-              {guestUsed ? 'Guest time already used' : 'Continue as a guest'}
-            </button>
             <p className="sheet__note">
-              {guestUsed
-                ? 'Guest mode gives one 10-minute session per browser, and this one has been used. Create an account to keep writing.'
-                : FREE
-                  ? 'Accounts are stored in this browser only, so your pages never leave your machine. Guest drafts are erased when you leave the guest session — create an account to keep them.'
-                  : 'Accounts are stored in this browser only, so your pages never leave your machine. Guest mode lasts 10 minutes and its drafts are erased when the time is up.'}
+              {isSignup
+                ? 'Register once on each computer. Your account and your scripts are kept on this one and are not sent anywhere, so keep your password safe: nobody can reset it for you.'
+                : 'Accounts are kept on the computer they were made on. If you registered on another one, register here with the same email.'}
             </p>
           </form>
 
