@@ -101,6 +101,31 @@ app.whenReady().then(async () => {
     await go('/');
     eq(await run(covering), [], `no drawing covers the words or the pause button at ${width}`);
   }
+  // On the download page a crushed draft is thrown, so look all the way through one throw.
+  const TURN = 7000, START = 1400;
+  for (const width of [360, 600, 768, 899, 901, 1000, 1121, 1181, 1265, 1600]) {
+    win.setContentSize(width, 700);
+    await go('/download/');
+    eq(await run(`await wait(300);
+      const words = [...document.querySelectorAll('.get h1, .get p:not([hidden]), .get .btn')].flatMap((el) => { const r = document.createRange(); r.selectNodeContents(el); return el.matches('.btn') ? [el.getBoundingClientRect()] : [...r.getClientRects()].filter((b) => b.width > 20); }).concat(document.querySelector('.get .hold').getBoundingClientRect());
+      const bar = document.querySelector('.top').getBoundingClientRect().bottom, bad = new Set();
+      const all = document.getAnimations();
+      all.forEach((a) => a.pause());
+      for (const at of [0.03, 0.2, 0.35, 0.43, 0.47, 0.59, 0.63, 0.66, 0.7, 0.74, 0.77, 0.82]) {
+        all.forEach((a) => { a.currentTime = ${START} + ${TURN} * (1 + at); });
+        for (const p of document.querySelectorAll('.toss path')) {
+          const a = p.getBoundingClientRect();
+          if (!(a.width || a.height) || !p.checkVisibility({ opacityProperty: true })) continue;
+          if (a.top < bar || words.some((b) => a.left < b.right && a.right > b.left && a.top < b.bottom - 6 && a.bottom > b.top + 6)) bad.add(p.closest('.doodle').className + ' ' + at);
+        }
+      }
+      return [[...bad], document.documentElement.scrollWidth <= innerWidth];`), [[], true], `the thrown draft misses the words and the top bar at ${width}`);
+  }
+  await go('/download/');
+  eq(await run(`const running = () => document.getAnimations().filter((a) => a.playState === 'running' && a.effect.target.closest('.toss')).length;
+    const before = running() > 0; document.querySelector('.get .hold').click(); await wait(700); return [before, running()];`), [true, 0], 'and can be paused');
+  win.setContentSize(1265, 700);
+  await go('/');
   const moving = `return document.getAnimations().filter((a) => a.playState === 'running' && a.effect.target.closest('.scene')).length`;
   eq(await run(`${moving} > 0;`), true, 'the drawings move');
   eq(await run(`document.querySelector('.hold').click(); await wait(700); ${moving};`), 0, 'and stop when paused');
@@ -110,6 +135,8 @@ app.whenReady().then(async () => {
   await go('/');
   eq(await run(`return [document.getAnimations().length, !!document.querySelector('.hold'), getComputedStyle(document.querySelector('.doodle .pen')).strokeDashoffset];`), [0, false, '0px'], 'for someone who asks for less motion they are finished drawings');
   await shoot('calm');
+  await go('/download/');
+  eq(await run(`const seen = (s) => document.querySelector(s).checkVisibility({ opacityProperty: true }); return [document.getAnimations().length, seen('.wad'), seen('.draft'), seen('.throw__on')];`), [0, true, false, false], 'and the draft stays crushed in the hand');
   win.webContents.debugger.detach();
   win.setContentSize(1366, 860);
 

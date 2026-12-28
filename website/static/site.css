@@ -82,12 +82,12 @@ img { display: block; max-width: 100%; height: auto; }
 @keyframes draw { from { stroke-dashoffset: 1; } }
 
 /* ---------- drawings (doodles.mjs) ---------- */
-:root { --paper: #fff; --sky: #bcd6fb; --rose: #f7b6c8; --leaf: #a9dcc4; --violet: #cfc3f7; }
+:root { --paper: #fff; --sky: #bcd6fb; --rose: #f7b6c8; --leaf: #a9dcc4; --violet: #cfc3f7; --shade: #dfe4ee; --skin: #f6d3a4; }
 .hero .btn--line { background: #fff; }
 .hero .btn--line:hover { background: var(--tint); }
 .scene { position: absolute; inset: 0; left: 50%; width: min(100%, 1440px); translate: -50% 0; }
 .doodle { display: block; position: absolute; width: var(--size); rotate: var(--lean, 0deg); }
-.scene .doodle { translate: calc(var(--px, 0) * var(--deep) * 1px) calc(var(--py, 0) * var(--deep) * 1px); transition: translate .5s cubic-bezier(.2, .7, .2, 1); }
+:is(.scene, .toss) > .doodle { translate: calc(var(--px, 0) * var(--deep) * 1px) calc(var(--py, 0) * var(--deep) * 1px); transition: translate .5s cubic-bezier(.2, .7, .2, 1); }
 .doodle svg { display: block; width: 100%; height: auto; overflow: visible; filter: url(#wobble-0); animation: boil .66s steps(1) infinite; }
 @keyframes boil { 0% { filter: url(#wobble-0); } 33% { filter: url(#wobble-1); } 66% { filter: url(#wobble-2); } }
 .pen { fill: none; stroke: var(--ink); stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1 1.2; animation: pen var(--for, .6s) calc(var(--late, 0s) + var(--at, 0s)) cubic-bezier(.5, 0, .3, 1) backwards; }
@@ -200,12 +200,68 @@ summary::after { content: ''; position: absolute; right: 8px; top: 24px; width: 
 .faq details p { max-width: 64ch; padding: 0 0 22px; color: var(--soft); }
 
 /* ---------- download ---------- */
-.get { display: grid; grid-template-columns: 5fr 7fr; align-items: center; gap: 56px; padding: 72px 0 84px; }
+.get { position: relative; display: grid; grid-template-columns: 5fr 7fr; align-items: center; gap: 56px; padding: 72px 0 84px; }
 .get h1 { font-size: clamp(36px, 4.4vw, 54px); font-weight: 800; letter-spacing: -0.03em; }
 .get p { margin-top: 18px; color: var(--soft); font-size: 19px; }
 .get .btn { margin-top: 30px; }
 .get .get__facts { margin-top: 18px; font-size: 16px; }
 .get .get__else { padding: 14px 16px; background: var(--tint); border-radius: 10px; color: var(--ink); font-size: 16px; }
+
+/* the drafts that did not make it (doodles.mjs). One throw takes --turn. */
+.toss { --turn: 7s; --edge: calc((100% - 56px) * 5 / 12); --hand: clamp(140px, 16.5vw, 206px); --bin: clamp(120px, 12.5vw, 156px); position: absolute; inset: 0; z-index: 1; clip-path: inset(-60px -60px 0); pointer-events: none; }
+.doodle--crush { --size: var(--hand); left: calc(var(--edge) + 34px - var(--hand)); bottom: 0; }
+.doodle--basket { --size: var(--bin); right: -8px; bottom: 14px; }
+.doodle--typewriter { --size: 142px; --lean: 5deg; left: calc(var(--edge) - 136px); top: 46px; }
+.doodle--tally { --size: 46px; --lean: 4deg; right: 26px; top: 22px; }
+.doodle--ball-a { --size: 44px; --lean: -10deg; right: 176px; bottom: 26px; }
+.doodle--ball-b { --size: 34px; --lean: 40deg; right: 236px; bottom: 40px; }
+.doodle--ball-c { --size: 38px; --lean: 80deg; left: calc(var(--edge) + 60px); bottom: 24px; }
+.doodle--snapped { --size: 96px; right: 330px; bottom: 6px; }
+.doodle--tally .pen { stroke: var(--review); stroke-width: 7; }
+
+.arm { transform-origin: 100px 215px; animation: arm var(--turn) 1.4s infinite; }
+@keyframes arm {
+  0%, 38% { transform: none; } 40% { transform: rotate(-3deg) scale(.97); } 42% { transform: rotate(3deg); } 44% { transform: rotate(-4deg) scale(.95); } 46% { transform: rotate(3deg); } 48% { transform: rotate(-2deg) scale(.96); } 51% { transform: none; }
+  59% { transform: rotate(-26deg); animation-timing-function: cubic-bezier(.6, 0, .9, .6); } 63% { transform: rotate(20deg); } 74%, 100% { transform: none; }
+}
+.draft, .crunch, .half { opacity: 0; }
+.draft { transform-origin: 100px 120px; animation: draft var(--turn) 1.4s infinite backwards; }
+@keyframes draft { 0% { opacity: 1; transform: translateY(70px) scale(.5); } 5% { opacity: 1; transform: translateY(-7px); } 7%, 39% { opacity: 1; transform: none; } 41% { opacity: 1; transform: scale(.94, .82) rotate(-3deg); } 41.1%, 100% { opacity: 0; } }
+.half { animation: half var(--turn) 1.4s steps(1) infinite; }
+@keyframes half { 0% { opacity: 0; } 41% { opacity: 1; } 45%, 100% { opacity: 0; } }
+.wad { animation: wad var(--turn) 1.4s steps(1) infinite backwards; }
+@keyframes wad { 0% { opacity: 0; } 45% { opacity: 1; } 62%, 100% { opacity: 0; } }
+.crunch { animation: crunch var(--turn) 1.4s steps(1) infinite; }
+@keyframes crunch { 0% { opacity: 0; } 41% { opacity: 1; } 43% { opacity: 0; } 45% { opacity: 1; } 50%, 100% { opacity: 0; } }
+.crunch .pen, .no .pen { stroke: var(--review); }
+.lines .pen { stroke: var(--files); animation: lines var(--turn) calc(1.4s + var(--n) * .2s) infinite backwards; }
+@keyframes lines { 0%, 6% { stroke-dashoffset: 1.1; } 10%, 90% { stroke-dashoffset: 0; } 90.1%, 100% { stroke-dashoffset: 1.1; } }
+.no .pen { stroke-width: 7; animation: no var(--turn) calc(1.4s + var(--n) * .2s) infinite backwards; }
+@keyframes no { 0%, 27% { stroke-dashoffset: 1.1; } 30%, 90% { stroke-dashoffset: 0; } 90.1%, 100% { stroke-dashoffset: 1.1; } }
+
+/* across at an even speed, up and down by gravity */
+.throw { position: absolute; left: calc(var(--edge) + 54px - var(--hand) / 2); right: calc(var(--bin) / 2 - 8px); bottom: calc(var(--hand) * .62); height: 0; container-type: inline-size; }
+.throw__on { display: block; width: 0; opacity: 0; animation: across var(--turn) 1.4s linear infinite; }
+.throw__up { display: block; animation: up var(--turn) 1.4s infinite; }
+@keyframes across { 0%, 61.9% { opacity: 0; transform: none; } 62% { opacity: 1; transform: none; } 78% { opacity: 1; transform: translateX(100cqw); } 78.1%, 100% { opacity: 0; transform: translateX(100cqw); } }
+@keyframes up { 0%, 62% { transform: none; animation-timing-function: cubic-bezier(.2, .6, .4, 1); } 70% { transform: translateY(var(--high, -240px)); animation-timing-function: cubic-bezier(.6, 0, .8, .4); } 78%, 100% { transform: translateY(var(--land, 20px)); } }
+.doodle--thrown { --size: 58px; margin: -29px; animation: tumble .8s linear infinite; }
+.doodle--thrown * { animation-delay: 0s; animation-duration: .01s; }
+@keyframes tumble { to { transform: rotate(360deg); } }
+.doodle--basket svg { transform-origin: 50% 95%; }
+.doodle--basket { transform-origin: 50% 95%; animation: caught var(--turn) 1.4s infinite; }
+@keyframes caught { 0%, 77.5% { transform: none; } 79% { transform: rotate(7deg) scale(1.04, .94); } 82% { transform: rotate(-5deg); } 85% { transform: rotate(3deg); } 88%, 100% { transform: none; } }
+.hop { animation: hop var(--turn) 1.4s infinite; }
+@keyframes hop { 0%, 78% { transform: none; } 82% { transform: translateY(-26px) rotate(-30deg); animation-timing-function: ease-in; } 86% { transform: none; } 88% { transform: translateY(-6px); } 90%, 100% { transform: none; } }
+.count .pen { animation: count calc(var(--turn) * 5) calc(1.4s + var(--turn) * (var(--n) + .78)) infinite backwards; }
+@keyframes count { 0% { stroke-dashoffset: 1.1; } 1%, 18% { stroke-dashoffset: 0; } 100% { stroke-dashoffset: 0; } }
+.carriage { animation: carriage 4.8s 1.4s infinite; }
+@keyframes carriage { 0% { transform: translateX(9px); animation-timing-function: steps(9); } 82% { transform: translateX(-9px); } 90%, 100% { transform: translateX(9px); } }
+.keys g { animation: key 1.2s calc(1.4s + var(--n) * .12s) infinite; }
+@keyframes key { 0%, 14%, 100% { transform: none; } 6% { transform: translateY(5px); } }
+.get .get__else { max-width: calc(100% - 14.5vw); }
+.get .hold { right: auto; left: 0; }
+
 .steps { padding: 68px 0; background: var(--tint); }
 .steps ol { display: grid; grid-template-columns: repeat(3, 1fr); gap: 36px; margin-top: 34px; list-style: none; counter-reset: step; }
 .steps li { counter-increment: step; }
@@ -247,8 +303,25 @@ pre { margin: 12px 0 16px; padding: 14px 16px; overflow-x: auto; background: var
   .doodle--arrow, .doodle--arrow-back { display: none; }
   .foot p { margin-left: 0; }
 }
+@media (max-width: 1120px) {
+  .doodle--typewriter, .doodle--snapped { display: none; }
+}
+@media (max-width: 1180px) {
+  .toss { --hand: 116px; }
+}
 @media (max-width: 980px) {
   .doodle--spring-b, .doodle--dot-a { display: none; }
+}
+@media (max-width: 900px) {
+  /* The words, then the throw on a strip of its own, then the picture. */
+  .toss { --hand: 150px; --bin: 124px; --high: -52px; --land: 0px; position: relative; inset: auto; height: 170px; max-width: 560px; margin-bottom: -32px; }
+  .get .get__else { max-width: none; }
+  .doodle--crush { left: 0; }
+  .doodle--basket { right: 0; bottom: 0; }
+  .throw { left: 85px; right: 62px; }
+  .doodle--tally { --size: 34px; right: 46%; top: auto; bottom: 14px; }
+  .doodle--ball-a { --size: 34px; right: 130px; bottom: 8px; }
+  .doodle--ball-b, .doodle--ball-c { display: none; }
 }
 @media (max-width: 820px) {
   /* No room beside the words: four of them stand in a row under the buttons. */
