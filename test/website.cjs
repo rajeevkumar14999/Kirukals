@@ -74,7 +74,7 @@ app.whenReady().then(async () => {
     attempt('foreign script', () => { document.createElement('script').src = 'https://example.invalid/x.js'; });
     attempt('raw html', () => document.body.insertAdjacentHTML('beforeend', '<b>x</b>'));
     new Image().src = 'https://example.invalid/x.png';
-    await fetch('/site.css').catch(() => {}); await wait(300); return [[...refused].sort(), window.broken === undefined];`), [['connect-src', 'foreign script', 'img-src', 'inline code', 'raw html', 'require-trusted-types-for'], true], 'the browser refuses code, pictures and requests that are not the site’s own');
+    await fetch('https://example.invalid/').catch(() => {}); await wait(300); return [[...refused].sort(), window.broken === undefined];`), [['connect-src', 'foreign script', 'img-src', 'inline code', 'raw html', 'require-trusted-types-for'], true], 'the browser refuses code, pictures and requests that are not the site’s own');
   errors.length = before; // those were on purpose
 
   await go('/download/');
