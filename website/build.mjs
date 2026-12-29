@@ -28,6 +28,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { PATHS } from '../src/iconPaths.js';
 import { card } from './cards.mjs';
+import { live } from './live.mjs';
 import { doodle, drafts, hero, wobble } from './doodles.mjs';
 import { FAQ, GROUPS, TOOLS } from './tools.mjs';
 
@@ -88,6 +89,7 @@ const values = {
   hero,
   wobble,
   drafts,
+  live,
   arrow: doodle('arrow'),
   arrowBack: doodle('arrow', { place: 'arrow-back' }),
   lock: doodle('lock'),

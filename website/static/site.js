@@ -70,5 +70,19 @@ if (scene && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
   hero.append(hold);
 }
 
+// The picture that acts itself out starts once most of it is on screen, and again on the next visit.
+const live = document.querySelector('.live');
+if (live && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  live.classList.add('on', 'wait');
+  new IntersectionObserver(([one]) => {
+    if (one.intersectionRatio >= 0.6) live.classList.remove('wait');
+    else if (!one.isIntersecting && !live.classList.contains('wait')) {
+      live.classList.remove('on');
+      live.getBoundingClientRect(); // so that it starts over
+      live.classList.add('on', 'wait');
+    }
+  }, { threshold: [0, 0.6] }).observe(live);
+}
+
 const elsewhere = document.getElementById('not-windows');
 if (elsewhere && !/Windows/.test(navigator.userAgent)) elsewhere.hidden = false;
