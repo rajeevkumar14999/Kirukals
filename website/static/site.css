@@ -277,6 +277,43 @@ img { display: block; max-width: 100%; height: auto; }
 .show--flip { grid-template-columns: 8fr 5fr; padding-bottom: 96px; }
 .show--flip .show__text { order: 2; }
 .show img, .get img { border-radius: 12px; box-shadow: 0 0 0 1px rgb(22 24 29 / 0.1), 0 24px 60px rgb(22 24 29 / 0.18); }
+/* the picture that acts itself out (live.mjs) */
+.live { --u: calc(100cqw / 1899); position: relative; container-type: inline-size; }
+.live span { position: absolute; left: calc(var(--x) * var(--u)); top: calc(var(--y) * var(--u)); width: calc(var(--w) * var(--u)); height: calc(var(--h) * var(--u)); }
+.live__mark { background: #aeeea7; mix-blend-mode: multiply; transform-origin: left; }
+.live__ring { border: 1px solid var(--amber); border-radius: 50%; }
+.live__pad { overflow: hidden; border-radius: calc(16 * var(--u)); box-shadow: 0 calc(22 * var(--u)) calc(60 * var(--u)) rgb(0 0 0 / .4); transform-origin: 80% -25%; }
+.live .live__pad img { width: 100%; height: 100%; border-radius: 0; box-shadow: none; }
+.live__line { overflow: hidden; }
+.live__line::before { content: ''; position: absolute; inset: 0; background: #fff; border-left: max(1px, calc(2 * var(--u))) solid transparent; transform: translateX(101%); }
+.live__count { background: #161b21; opacity: 0; }
+.live__hand { position: absolute; left: 0; top: 0; width: max(13px, calc(34 * var(--u))); fill: #fff; stroke: #16181d; stroke-width: 2; stroke-linejoin: round; opacity: 0; filter: drop-shadow(0 2px 3px rgb(0 0 0 / .4)); }
+
+/* .on plays it, once; .wait holds it on the first frame until it is on screen */
+.on .live__mark { animation: sweep var(--for) var(--at) cubic-bezier(.4, .1, .5, 1) backwards; }
+@keyframes sweep { from { transform: scaleX(0); } }
+.on .live__ring { animation: ring .5s 4.15s backwards; }
+@keyframes ring { from { transform: scale(1.9); opacity: 0; } }
+.on .live__pad { animation: open .4s 4.3s cubic-bezier(.2, .9, .3, 1.15) backwards; }
+@keyframes open { from { transform: scale(.05); opacity: 0; } }
+.on .live__line::before { animation: type var(--for) var(--at) steps(var(--letters)) backwards, caret var(--for) var(--at); }
+@keyframes type { from { transform: none; } }
+@keyframes caret { from, to { border-color: var(--ink); } }
+.on .live__count { animation: count-up var(--end) steps(1) backwards; }
+@keyframes count-up { from, to { opacity: 1; } }
+.on .live__hand { animation: hand 5.4s backwards; }
+@keyframes hand {
+  0% { opacity: 0; transform: translate(calc(1050 * var(--u)), calc(700 * var(--u))); }
+  5% { opacity: 1; transform: translate(calc(1050 * var(--u)), calc(700 * var(--u))); }
+  18%, 20.4% { opacity: 1; transform: translate(calc(1223 * var(--u)), calc(900 * var(--u))); animation-timing-function: cubic-bezier(.4, .1, .5, 1); }
+  40.7% { transform: translate(calc(1668 * var(--u)), calc(900 * var(--u))); }
+  49%, 54% { transform: translate(calc(948 * var(--u)), calc(924 * var(--u))); animation-timing-function: cubic-bezier(.5, 0, .2, 1); }
+  74% { transform: translate(calc(1728 * var(--u)), calc(42 * var(--u))); }
+  77% { transform: translate(calc(1728 * var(--u)), calc(42 * var(--u))) scale(.8); }
+  80%, 84% { opacity: 1; transform: translate(calc(1728 * var(--u)), calc(42 * var(--u))); }
+  96% { opacity: 1; } 100% { opacity: 0; transform: translate(calc(1690 * var(--u)), calc(620 * var(--u))); }
+}
+.wait *, .wait ::before, .held .live *, .held .live ::before { animation-play-state: paused !important; }
 .show p { margin-top: 18px; color: var(--soft); font-size: 18px; }
 .more { color: var(--ink); font-weight: 650; text-underline-offset: 5px; text-decoration-color: var(--amber); text-decoration-thickness: 3px; }
 

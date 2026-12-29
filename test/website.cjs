@@ -149,6 +149,25 @@ app.whenReady().then(async () => {
   eq(await lifted('.top .btn'), 'none', 'and settles when it leaves');
   win.webContents.debugger.detach();
 
+  // The first picture highlights, opens the notepad and types, when it is scrolled to.
+  const states = `[...new Set(document.querySelector('.live').getAnimations({ subtree: true }).map((a) => a.playState))]`;
+  eq(await run(`return [document.querySelector('.live').className, ${states}];`), ['live on wait', ['paused']], 'the picture waits until it is scrolled to');
+  eq(await run(`document.querySelector('.live').scrollIntoView({ block: 'center', behavior: 'instant' }); await wait(700); return [document.querySelector('.live').className, ${states}];`), ['live on', ['running']], 'and then plays');
+  const still = async (ms, x, y, w, h) => {
+    const r = await run(`const l = document.querySelector('.live'); l.getAnimations({ subtree: true }).forEach((a) => { a.pause(); a.currentTime = ${ms}; }); l.querySelector('.live__hand').style.visibility = 'hidden'; await wait(400);
+      const b = l.getBoundingClientRect(), u = b.width / 1899; return [b.left + ${x} * u, b.top + ${y} * u, ${w} * u, ${h} * u].map(Math.round);`);
+    const shot = (await win.webContents.capturePage({ x: r[0], y: r[1], width: r[2], height: r[3] })).toBitmap();
+    let dark = 0, green = 0;
+    for (let i = 0; i < shot.length; i += 4) { if (shot[i + 1] < 120) dark += 1; if (shot[i + 1] - shot[i] > 40) green += 1; }
+    return [dark > 20, green > 200];
+  };
+  const NOTES = [1232, 336, 610, 366], WORDS = [1223, 884, 440, 24];
+  eq(await still(900, ...WORDS), [true, false], 'the words start without a highlight');
+  eq(await still(2700, ...WORDS), [true, true], 'and get one');
+  eq(await still(4950, ...NOTES), [false, false], 'the notepad opens empty');
+  eq(await still(20000, ...NOTES), [true, false], 'and is typed into');
+  eq(await run(`scrollTo({ top: 0, behavior: 'instant' }); await wait(400); return [document.querySelector('.live').className, ${states}];`), ['live on wait', ['paused']], 'leaving it sets it up to play again');
+
   // Every card has a drawing of its own. It moves on screen, waits off it, and stays off the words.
   for (const width of [360, 768, 1265]) {
     win.setContentSize(width, 700);
@@ -177,6 +196,7 @@ app.whenReady().then(async () => {
   await go('/');
   eq(await run(`return [document.getAnimations().length, !!document.querySelector('.hold'), getComputedStyle(document.querySelector('.doodle .pen')).strokeDashoffset];`), [0, false, '0px'], 'for someone who asks for less motion they are finished drawings');
   await shoot('calm');
+  eq(await run(`return [document.querySelector('.live').className, getComputedStyle(document.querySelector('.live__pad')).opacity, getComputedStyle(document.querySelector('.live__mark')).transform];`), ['live', '1', 'none'], 'the picture is the finished one');
   eq(await run(`return [...document.querySelectorAll('.card')].filter((c) => { const r = c.querySelector('.art svg').getBoundingClientRect(); return ![...c.querySelectorAll('.art .pen')].some((p) => p.checkVisibility({ opacityProperty: true }) && getComputedStyle(p).strokeDashoffset === '0px') || r.width < 60; }).map((c) => c.id);`), [], 'and so is the one on every card');
   await go('/download/');
   eq(await run(`const seen = (s) => document.querySelector(s).checkVisibility({ opacityProperty: true }); return [document.getAnimations().length, seen('.wad'), seen('.draft'), seen('.throw__on')];`), [0, true, false, false], 'and the draft stays crushed in the hand');
