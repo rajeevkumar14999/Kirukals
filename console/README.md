@@ -10,6 +10,7 @@ A private dashboard of who uses Kirukals, and the small service the app reports 
 ## Trying it here
 
     npm run console        # http://localhost:5495, with made-up people
+                           # owner@example.com, try-the-console
     npm run test:console
 
 ## What the app sends
@@ -22,13 +23,14 @@ A private dashboard of who uses Kirukals, and the small service the app reports 
 | `opened` | `id, key, version` | 204, or 410 if they were removed: stop reporting |
 | `forget` | `id, key` | 204 |
 
+## Signing in
+
+One email and one password, kept as the secrets `OWNER_EMAIL` and `OWNER_PASSWORD` (at least 14 characters) in Cloudflare, and never in this project. There is no other account. Until both are set, nobody gets in. Changing the password signs every browser out.
+
 ## Putting it online
 
-In this order, so the console is never open to anybody else:
-
-1. In Cloudflare Zero Trust, add an Access application for `console.kirukals.in` that allows one email, with a one-time code. Do not add one for `api.kirukals.in`: the app has to reach it.
-2. Make the database with `npx wrangler d1 create kirukals-console` and put its id under `env.production` in `wrangler.jsonc`.
-3. `npx wrangler d1 migrations apply kirukals-console --remote --env production`
-4. `npx wrangler deploy --env production`
-5. Set the secrets `OWNER_EMAIL`, `ACCESS_TEAM` (like `name.cloudflareaccess.com`) and `ACCESS_AUD` with `npx wrangler secret put … --env production`. Until all three are set, the console refuses everybody.
-6. For visits, also set `STATS_TOKEN` (Account Analytics, read only), `STATS_ACCOUNT` and `STATS_SITE`.
+1. Make a D1 database called `kirukals-console`. Its id is under `env.production` in `wrangler.jsonc`.
+2. Run the files in `migrations/`, in order, in the database's Console in Cloudflare, or `npx wrangler d1 migrations apply kirukals-console --remote --env production`.
+3. `npx wrangler deploy --env production`. It makes the DNS records itself: do not add any for `console` or `api`.
+4. Set the two secrets, under the Worker's Settings, Variables and Secrets.
+5. For visits, also set `STATS_TOKEN` (Account Analytics, read only), `STATS_ACCOUNT` and `STATS_SITE`.

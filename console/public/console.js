@@ -6,9 +6,11 @@ const number = (n) => n.toLocaleString('en-IN');
 const when = (seconds) => new Date(seconds * 1000).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' });
 const shortDay = (day) => new Date(`${day}T00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
 const complain = (text) => { $('trouble').textContent = text; $('trouble').hidden = !text; };
+const post = (body) => ({ method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
 const ask = async (path, more) => {
   const answer = await fetch(path, more);
-  if (!answer.ok || !answer.headers.get('content-type')?.includes('json')) throw new Error(answer.status === 403 ? 'You are signed out. Reload the page to sign in again.' : 'The console could not load its numbers. Try again in a minute.');
+  if (answer.status === 401) { location.reload(); await new Promise(() => {}); } // signed out: back to the door
+  if (!answer.ok || !answer.headers.get('content-type')?.includes('json')) throw new Error('The console could not load its numbers. Try again in a minute.');
   return answer.json();
 };
 
@@ -42,8 +44,8 @@ function chart(title, days, key, missing) {
 
 async function numbers() {
   const s = await ask('/api/summary');
-  $('who').textContent = s.local ? '' : s.who;
-  $('leave').hidden = s.local; $('local').hidden = !s.local;
+  $('who').textContent = s.who;
+  $('local').hidden = !s.local;
   if (s.trouble) complain(`Visits could not be read. ${s.trouble}`);
   const figures = [['People', s.people], ['New in 7 days', s.fresh], ['Used it in 30 days', s.active], ['Computers', s.computers], ['Downloads', s.downloads]];
   if (s.visits !== null) figures.push(['Visits in 30 days', s.visits]);
@@ -79,12 +81,13 @@ function remove(p) {
   $('sure').returnValue = 'no';
   $('sure').onclose = async () => {
     if ($('sure').returnValue !== 'yes') return;
-    await safely(async () => { await ask('/api/remove', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: p.email }) }); await Promise.all([numbers(), list()]); });
+    await safely(async () => { await ask('/api/remove', post({ email: p.email })); await Promise.all([numbers(), list()]); });
   };
   $('sure').showModal();
 }
 
 const safely = async (go) => { try { complain(''); await go(); } catch (e) { complain(e.message); } };
+$('leave').addEventListener('click', () => safely(async () => { if (!(await fetch('/api/sign-out', post({}))).ok) throw new Error('You could not be signed out. Try again.'); location.reload(); }));
 let pause;
 $('find').addEventListener('input', () => { clearTimeout(pause); pause = setTimeout(() => { Object.assign(look, { q: $('find').value, page: 0 }); safely(list); }, 200); });
 document.querySelector('thead').addEventListener('click', (e) => { const sort = e.target.dataset.sort; if (sort) { Object.assign(look, { sort, page: 0 }); safely(list); } });

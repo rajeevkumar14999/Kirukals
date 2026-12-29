@@ -8,7 +8,7 @@ const hash = async (s) => [...new Uint8Array(await crypto.subtle.digest('SHA-256
 const seconds = () => Math.floor(Date.now() / 1000);
 const LIMIT = 2048;
 
-async function read(request) {
+export async function read(request) {
   let text = '';
   const decode = new TextDecoder();
   for await (const part of request.body ?? []) {

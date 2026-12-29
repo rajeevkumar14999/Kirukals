@@ -1,5 +1,6 @@
 /**
  * Runs the console on this computer, with made-up people: npm run console
+ * Sign in with owner@example.com and try-the-console. They work only here.
  * Everything it stores is in console/.wrangler, and nothing goes online.
  */
 import { spawn, spawnSync } from 'node:child_process';
@@ -31,7 +32,7 @@ for (let i = 29; i >= 0; i -= 1) {
   if (i <= 12) { fresh += Math.round(2 + chance() * 9); sql.push(`INSERT INTO downloads VALUES ('${day}', '1.10.11', ${fresh});`); }
 }
 writeFileSync(`${here}.made-up.local`, sql.join('\n'));
-writeFileSync(`${here}.dev.vars`, `DEMO_VISITS='${JSON.stringify(visits)}'\n`);
+writeFileSync(`${here}.dev.vars`, `OWNER_EMAIL=owner@example.com\nOWNER_PASSWORD=try-the-console\nDEMO_VISITS='${JSON.stringify(visits)}'\n`);
 
 for (const step of ['migrations apply kirukals-console --local', 'execute kirukals-console --local --yes --file .made-up.local']) {
   if (spawnSync(`npx --yes wrangler@4 d1 ${step}`, options).status) process.exit(1);

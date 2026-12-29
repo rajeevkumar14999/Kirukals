@@ -1,7 +1,6 @@
 // The console's service, run here against a real SQLite with the real tables.
 import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
-import { owner } from '../console/src/access.js';
 import { countDownloads, csv, dayOf, newEachDay, people, summary } from '../console/src/figures.js';
 import worker from '../console/src/worker.js';
 
@@ -9,7 +8,7 @@ const ok = (c, l) => { console.log((c ? '  ok   ' : '  FAIL ') + l); if (!c) pro
 const eq = (a, b, l) => { const same = JSON.stringify(a) === JSON.stringify(b); ok(same, l); if (!same) console.log('       got', JSON.stringify(a), '\n      want', JSON.stringify(b)); };
 
 const sqlite = new DatabaseSync(':memory:');
-sqlite.exec(readFileSync(new URL('../console/migrations/0001_init.sql', import.meta.url), 'utf8'));
+for (const f of ['0001_init', '0002_sign_in']) sqlite.exec(readFileSync(new URL(`../console/migrations/${f}.sql`, import.meta.url), 'utf8'));
 const statement = (sql, values = []) => {
   const args = /\?\d/.test(sql) ? [Object.fromEntries(values.map((v, i) => [`?${i + 1}`, v]))] : values;
   return {
@@ -48,29 +47,34 @@ eq([await api('nothing', asha), (await worker.fetch(new Request('https://api.kir
 eq((await worker.fetch(new Request('https://api.kirukals.in/api/people'), env)).status, 404, 'the app’s address does not give the list out');
 
 console.log('who may look');
-const TEAM = 'example.cloudflareaccess.com', AUD = 'the-console', ME = 'owner@example.com';
-const pair = (alg) => crypto.subtle.generateKey({ name: 'RSASSA-PKCS1-v1_5', modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: alg }, true, ['sign', 'verify']);
-const real = await pair('SHA-256'), fake = await pair('SHA-256');
-const jwk = { ...(await crypto.subtle.exportKey('jwk', real.publicKey)), kid: 'k1' };
-const b64 = (o) => Buffer.from(typeof o === 'string' ? o : JSON.stringify(o)).toString('base64url');
-const NOW = Date.now() / 1000;
-const token = async (claims = {}, by = real, head = {}) => {
-  const said = `${b64({ alg: 'RS256', kid: 'k1', ...head })}.${b64({ iss: `https://${TEAM}`, aud: [AUD], email: ME, exp: NOW + 600, ...claims })}`;
-  return `${said}.${Buffer.from(await crypto.subtle.sign('RSASSA-PKCS1-v1_5', by.privateKey, Buffer.from(said))).toString('base64url')}`;
-};
-const locked = { ...env, ACCESS_TEAM: TEAM, ACCESS_AUD: AUD, OWNER_EMAIL: ME };
-const certs = async (url) => { if (url !== `https://${TEAM}/cdn-cgi/access/certs`) throw new Error('wrong address'); return Response.json({ keys: [jwk] }); };
-const may = async (t, e = locked) => !!(await owner(new Request('https://console.kirukals.in/', { headers: t ? { 'Cf-Access-Jwt-Assertion': t } : {} }), e, certs));
-eq(await may(await token()), true, 'the owner may');
-const others = { 'nobody signed in': '', 'somebody else': await token({ email: 'other@example.com' }), 'a forged pass': await token({}, fake), 'an old pass': await token({ exp: NOW - 1 }), 'a pass to something else': await token({ aud: ['other'] }), 'a pass from another team': await token({ iss: 'https://evil.cloudflareaccess.com' }), 'an unsigned pass': `${b64({ alg: 'none', kid: 'k1' })}.${b64({ iss: `https://${TEAM}`, aud: AUD, email: ME, exp: NOW + 600 })}.`, 'rubbish': 'a.b.c' };
-for (const [who, t] of Object.entries(others)) eq(await may(t), false, `not ${who}`);
-eq(await may(await token(), env), false, 'and nobody until it has been set up');
-const visit = async (url, e) => (await worker.fetch(new Request(url), e)).status;
-eq(await Promise.all(['/', '/api/summary', '/api/people', '/api/people.csv', '/console.js'].map((p) => visit(`https://console.kirukals.in${p}`, locked))), [403, 403, 403, 403, 403], 'without a pass every page is shut');
-eq([await visit('https://console.kirukals.in/', { ...env, LOCAL: '1' }), await visit('https://evil.example/', { ...env, LOCAL: '1' }), await visit('http://localhost/', env)], [403, 404, 404], 'the open door on this computer opens only here');
+const C = 'https://console.kirukals.in', ME = 'owner@example.com', PW = 'a long enough password';
+const locked = { ...env, OWNER_EMAIL: ME, OWNER_PASSWORD: PW };
+const enter = (body, e = locked, headers = {}) => worker.fetch(new Request(`${C}/api/sign-in`, { method: 'POST', body: JSON.stringify(body), headers: { Origin: C, 'Content-Type': 'application/json', ...headers } }), e);
+const look = async (path, cookie, e = locked) => (await worker.fetch(new Request(C + path, { headers: cookie ? { Cookie: cookie } : {} }), e)).status;
+const inside = ['/api/summary', '/api/people', '/api/people.csv', '/console.js', '/index.html', '/anything'];
+const wrong = { 'a wrong password': { email: ME, password: 'a long enough passwore' }, 'a wrong email': { email: 'x@example.com', password: PW }, 'no password': { email: ME }, 'a password that is not text': { email: ME, password: { length: 22 } }, 'nothing': null };
+for (const [what, body] of Object.entries(wrong)) { const r = await enter(body); eq([r.status, r.headers.get('set-cookie')], [401, null], `${what} is refused`); }
+eq((await enter({ email: ME, password: '' }, { ...env, OWNER_EMAIL: ME, OWNER_PASSWORD: '' })).status, 503, 'nobody gets in before a password is set');
+eq((await enter({ email: ME, password: 'short' }, { ...locked, OWNER_PASSWORD: 'short' })).status, 503, 'or with a short one');
+eq((await enter({ email: ME, password: PW }, locked, { Origin: 'https://evil.example' })).status, 403, 'another site cannot sign the owner in');
+allowed = false; eq((await enter({ email: ME, password: PW })).status, 429, 'guessing is slowed down'); allowed = true;
+const entered = await enter({ email: ` ${ME.toUpperCase()}`, password: PW }), given = entered.headers.get('set-cookie'), cookie = given.split(';')[0];
+eq([entered.status, ['Secure', 'HttpOnly', 'SameSite=Strict', 'Path=/'].every((x) => given.includes(x)), /Domain/i.test(given)], [204, true, false], 'the right email and password open it, with a cookie kept to this site');
+ok(!JSON.stringify(sqlite.prepare('SELECT * FROM sessions').all()).includes(cookie.split('=')[1]), 'the cookie itself is not kept');
+eq(await Promise.all(inside.map((p) => look(p, cookie))), Array(inside.length).fill(200), 'signed in, everything opens');
+eq(await Promise.all(inside.map((p) => look(p))), Array(inside.length).fill(401), 'and without it nothing does');
+eq([await look('/api/people', `__Host-console=${'0'.repeat(64)}`), await look('/api/people', '__Host-console=x')], [401, 401], 'a made-up cookie is refused');
+eq(await look('/api/people', cookie, { ...locked, OWNER_PASSWORD: 'another long password' }), 401, 'changing the password signs everybody out');
+sqlite.exec('UPDATE sessions SET until = until - 13 * 3600');
+eq(await look('/api/people', cookie), 401, 'it ends after twelve hours');
+sqlite.exec('UPDATE sessions SET until = until + 13 * 3600');
+const again = (await enter({ email: ME, password: PW })).headers.get('set-cookie').split(';')[0];
+const left = await worker.fetch(new Request(`${C}/api/sign-out`, { method: 'POST', body: '{}', headers: { Origin: C, 'Content-Type': 'application/json', Cookie: again } }), locked);
+eq([left.status, await look('/api/people', again), await look('/api/people', cookie)], [204, 401, 200], 'signing out ends that one');
+eq([await look('/api/people', cookie, { ...locked, LOCAL: '1' }), (await worker.fetch(new Request('https://evil.example/'), { ...locked, LOCAL: '1' })).status, (await worker.fetch(new Request('http://localhost/'), locked)).status], [200, 404, 404], 'it answers only at its own address');
 
 console.log('the numbers');
-const T = Math.floor(NOW), DAY = 86400;
+const T = Math.floor(Date.now() / 1000), DAY = 86400;
 const put = (n, email, name, version, joined, used) => sqlite.prepare('INSERT INTO people VALUES (?, ?, ?, ?, ?, 1, ?, ?)').run(n, 'k', name, email, version, T - joined * DAY, T - used * DAY);
 put('1', 'a@example.com', 'Old Name', '1.10.10', 50, 40); put('2', 'a@example.com', 'New Name', '1.10.11', 20, 1);
 put('3', 'b@example.com', '=cmd|"x"', '1.10.10', 3, 3); put('4', 'c_d@example.com', 'Gone', '1.10.10', 90, 60);
@@ -90,8 +94,8 @@ const broken = await summary({ ...env, STATS_TOKEN: 'x', STATS_ACCOUNT: 'x', STA
 eq([broken.people, broken.visits, !!broken.trouble], [3, null, true], 'if visits cannot be read, the rest still shows and says so');
 
 console.log('removing somebody');
-const here = { ...env, LOCAL: '1' }, off = (origin, type = 'application/json') => worker.fetch(new Request('http://localhost/api/remove', { method: 'POST', body: '{"email":"a@example.com"}', headers: { Origin: origin, 'Content-Type': type } }), here);
-eq([(await off('https://evil.example')).status, (await off('http://localhost', 'text/plain')).status, rows().length], [403, 403, 4], 'another site cannot do it');
-eq([await (await off('http://localhost')).json(), rows().length], [{ removed: 2 }, 2], 'the console can, on all their computers');
-const page = await worker.fetch(new Request('http://localhost/'), here);
-ok(/default-src 'none'/.test(page.headers.get('content-security-policy')) && page.headers.get('cache-control') === 'no-store' && /noindex/.test(page.headers.get('x-robots-tag')), 'its pages are guarded, not stored and not searchable');
+const off = (origin, type = 'application/json', who = cookie) => worker.fetch(new Request(`${C}/api/remove`, { method: 'POST', body: '{"email":"a@example.com"}', headers: { Origin: origin, 'Content-Type': type, Cookie: who } }), locked);
+eq([(await off('https://evil.example')).status, (await off(C, 'text/plain')).status, (await off(C, undefined, '')).status, rows().length], [403, 403, 401, 4], 'another site cannot do it, nor somebody not signed in');
+eq([await (await off(C)).json(), rows().length], [{ removed: 2 }, 2], 'the console can, on all their computers');
+const page = await worker.fetch(new Request(`${C}/`), locked);
+ok(/default-src 'none'/.test(page.headers.get('content-security-policy')) && /no-store.*no-transform/.test(page.headers.get('cache-control')) && /noindex/.test(page.headers.get('x-robots-tag')), 'its pages are guarded, not stored and not searchable');

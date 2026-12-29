@@ -22,12 +22,11 @@
         { "pattern": "api.kirukals.in", "custom_domain": true }
       ],
       "assets": { "directory": "./public", "binding": "ASSETS", "run_worker_first": true },
-      // Put the real id here once the database has been made.
-      "d1_databases": [{ "binding": "DB", "database_name": "kirukals-console", "database_id": "not-made-yet", "migrations_dir": "migrations" }],
+      "d1_databases": [{ "binding": "DB", "database_name": "kirukals-console", "database_id": "504c0eeb-55f3-4adf-92f1-4dc35e69bf85", "migrations_dir": "migrations" }],
       "ratelimits": [{ "name": "LIMIT", "namespace_id": "4102", "simple": { "limit": 10, "period": 60 } }],
       "triggers": { "crons": ["17 * * * *"] }
       // Secrets, never written here because this project is public:
-      // OWNER_EMAIL, ACCESS_TEAM, ACCESS_AUD, and for visits STATS_TOKEN, STATS_ACCOUNT, STATS_SITE
+      // OWNER_EMAIL, OWNER_PASSWORD, and for visits STATS_TOKEN, STATS_ACCOUNT, STATS_SITE
     }
   }
 }
