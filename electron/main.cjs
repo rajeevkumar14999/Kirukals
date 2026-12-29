@@ -3,6 +3,7 @@ const path = require('node:path');
 const fs = require('node:fs');
 const { autoUpdater } = require('electron-updater');
 const { setUpMenus } = require('./menu.cjs');
+const { setUpAccount } = require('./account.cjs');
 
 /**
  * Kirukals as a desktop application.
@@ -277,6 +278,7 @@ if (!app.requestSingleInstanceLock()) {
   // The renderer asks; the main process does. Nothing updates behind anyone's
   // back — a download starts only when someone presses the button.
   ipcMain.handle('app:version', () => app.getVersion());
+  setUpAccount();
 
   /**
    * Closing the window on unwritten work.

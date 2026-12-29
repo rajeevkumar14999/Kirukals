@@ -312,6 +312,7 @@
   text-align: center;
   color: color-mix(in srgb, var(--ink) 60%, transparent);
 }
+.sheet__switch a, .sheet__note a { color: color-mix(in srgb, var(--accent) 60%, #000); font-weight: 600; }
 .sheet__switch button {
   background: none; border: 0; padding: 0;
   color: color-mix(in srgb, var(--accent) 75%, #000);

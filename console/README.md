@@ -1,11 +1,11 @@
 # Kirukals console
 
-A private dashboard of who uses Kirukals, and the small service the app reports to. It runs on Cloudflare, apart from the website, so a fault in one cannot stop the other.
+A private dashboard of who uses Kirukals, and the accounts people register with on kirukals.in. It runs on Cloudflare, apart from the website, so a fault in one cannot stop the other.
 
-- **Kept:** name, email, app version, when they registered, when they last used it.
-- **Never sent:** scripts, notes, passwords. The service drops anything it does not expect.
-- **Nobody is listed who did not agree.** The app sends which wording of the notice they agreed to.
-- **People can be taken off** by the owner here, or by the app itself (`/v1/forget`).
+- **Kept:** name, email, when they registered and downloaded, and for each computer the app version and when they last signed in.
+- **Never sent:** scripts, notes, passwords. The browser and the app send what `public/secret.js` makes of a password, and only a salted hash of that is kept. Changing `secret.js` locks everybody out.
+- **Emails are not checked.** Anybody can register one that is not theirs.
+- **Forgotten passwords** are replaced by the owner, in the list of people.
 
 ## Trying it here
 
@@ -13,15 +13,18 @@ A private dashboard of who uses Kirukals, and the small service the app reports 
                            # owner@example.com, try-the-console
     npm run test:console
 
-## What the app sends
+## What it answers
 
-`POST https://api.kirukals.in/v1/…`, as JSON. `id` is a random UUID made when they register, and `key` 64 random hex digits that stay on their computer.
+`POST https://api.kirukals.in/v1/…`, as JSON, from kirukals.in or the app. `key` is 64 hex digits from `secret.js`.
 
 | Address | Body | Answers |
 |---|---|---|
-| `register` | `id, key, name, email, version, agreedTo` | 204 |
-| `opened` | `id, key, version` | 204, or 410 if they were removed: stop reporting |
-| `forget` | `id, key` | 204 |
+| `register` | `name, email, key, agreedTo` | 201, or 409 if the email is taken |
+| `sign-in` | `email, key`, and from the app `computer, version` | 200 with the name, or 401 |
+| `downloaded` | `email, key` | 204 |
+| `password` | `email, key, newKey` | 204, or 401 |
+
+Too many tries get 429. The app lets somebody who has signed in on a computer before go on without an answer, but not after a 401.
 
 ## Signing in
 
@@ -33,4 +36,4 @@ One email and one password, kept as the secrets `OWNER_EMAIL` and `OWNER_PASSWOR
 2. Run the files in `migrations/`, in order, in the database's Console in Cloudflare, or `npx wrangler d1 migrations apply kirukals-console --remote --env production`.
 3. `npx wrangler deploy --env production`. It makes the DNS records itself: do not add any for `console` or `api`.
 4. Set the two secrets, under the Worker's Settings, Variables and Secrets.
-5. For visits, also set `STATS_TOKEN` (Account Analytics, read only), `STATS_ACCOUNT` and `STATS_SITE`.
+5. For visits, also set the secret `STATS_TOKEN`: an API token with one permission, Account Analytics, Read.

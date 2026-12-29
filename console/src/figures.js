@@ -32,12 +32,12 @@ export function newEachDay(rows) {
 
 /** Visits from Cloudflare Web Analytics. Null when it is not connected. */
 async function visits(env, from, get) {
-  if (!env.STATS_TOKEN || !env.STATS_ACCOUNT || !env.STATS_SITE) return null;
-  const query = `query ($account: string!, $site: string!, $from: Date!) { viewer { accounts(filter: { accountTag: $account }) {
-    rumPageloadEventsAdaptiveGroups(limit: 100, filter: { siteTag: $site, date_geq: $from }) { sum { visits } dimensions { date } } } } }`;
+  if (!env.STATS_TOKEN || !env.STATS_ACCOUNT) return null;
+  const query = `query ($account: string!, $host: string!, $from: Date!) { viewer { accounts(filter: { accountTag: $account }) {
+    rumPageloadEventsAdaptiveGroups(limit: 100, filter: { requestHost: $host, date_geq: $from }) { sum { visits } dimensions { date } } } } }`;
   const answer = await get('https://api.cloudflare.com/client/v4/graphql', {
     method: 'POST', headers: { Authorization: `Bearer ${env.STATS_TOKEN}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ query, variables: { account: env.STATS_ACCOUNT, site: env.STATS_SITE, from } }),
+    body: JSON.stringify({ query, variables: { account: env.STATS_ACCOUNT, host: 'kirukals.in', from } }),
   });
   const said = await answer.json();
   if (!answer.ok || said.errors?.length) throw new Error(`Cloudflare statistics: ${said.errors?.[0]?.message || answer.status}`);
@@ -49,8 +49,8 @@ export async function summary(env, get = fetch, now = Math.floor(Date.now() / 10
   const days = Array.from({ length: DAYS }, (_, i) => dayOf(now - (DAYS - 1 - i) * DAY));
   const [totals, joined, loads] = await env.DB.batch([
     env.DB.prepare(`SELECT COUNT(*) people, COALESCE(SUM(joined >= ?1), 0) fresh, COALESCE(SUM(used >= ?2), 0) active, COALESCE(SUM(computers), 0) computers
-      FROM (SELECT MIN(joined_at) joined, MAX(used_at) used, COUNT(*) computers FROM people GROUP BY email)`).bind(now - 7 * DAY, now - DAYS * DAY),
-    env.DB.prepare(`SELECT date(joined, 'unixepoch', '+330 minutes') day, COUNT(*) n FROM (SELECT MIN(joined_at) joined FROM people GROUP BY email) GROUP BY day HAVING day >= ?`).bind(days[0]),
+      FROM (SELECT a.joined_at joined, MAX(c.used_at) used, COUNT(c.id) computers FROM accounts a LEFT JOIN computers c ON c.email = a.email GROUP BY a.email)`).bind(now - 7 * DAY, now - DAYS * DAY),
+    env.DB.prepare(`SELECT date(joined_at, 'unixepoch', '+330 minutes') day, COUNT(*) n FROM accounts GROUP BY day HAVING day >= ?`).bind(days[0]),
     env.DB.prepare('SELECT day, version, count FROM downloads'),
   ]);
   const people = Object.fromEntries(joined.results.map((r) => [r.day, r.n]));
@@ -70,11 +70,11 @@ export async function summary(env, get = fetch, now = Math.floor(Date.now() / 10
 const SORTS = { used: 'used DESC', joined: 'joined DESC', name: 'name COLLATE NOCASE', email: 'email' };
 const PAGE = 50;
 
-/** People, one row for each email, with the name and version they used last. */
+/** People, one row for each account, with the version they used last (the row MAX picks). */
 export async function people(env, { q = '', sort = 'used', page = 0, all = false } = {}) {
   const like = `%${q.trim().toLowerCase().replace(/[\\%_]/g, '\\$&')}%`;
-  const inner = `SELECT email, MAX(latest_name) name, MIN(joined_at) joined, MAX(used_at) used, MAX(latest_version) version, COUNT(*) computers FROM
-    (SELECT email, joined_at, used_at, FIRST_VALUE(name) OVER w latest_name, FIRST_VALUE(version) OVER w latest_version FROM people WINDOW w AS (PARTITION BY email ORDER BY used_at DESC, id)) GROUP BY email`;
+  const inner = `SELECT a.email, a.name, a.joined_at joined, a.downloaded_at downloaded, MAX(c.used_at) used, c.version, COUNT(c.id) computers
+    FROM accounts a LEFT JOIN computers c ON c.email = a.email GROUP BY a.email`;
   const where = "WHERE email LIKE ?1 ESCAPE '\\' OR LOWER(name) LIKE ?1 ESCAPE '\\'";
   const [rows, count] = await env.DB.batch([
     env.DB.prepare(`SELECT * FROM (${inner}) ${where} ORDER BY ${SORTS[sort] || SORTS.used}, email LIMIT ?2 OFFSET ?3`).bind(like, all ? 1e6 : PAGE, all ? 0 : Math.max(0, page) * PAGE),
@@ -87,7 +87,10 @@ export async function csv(env) {
   // A name that starts like a formula would run in Excel, so it is made plain text.
   const cell = (v) => `"${String(v).replace(/^[=+\-@\t\r]/, "'$&").replace(/"/g, '""')}"`;
   const { rows } = await people(env, { sort: 'joined', all: true });
-  return '\ufeff' + [['Name', 'Email', 'Registered', 'Last used', 'Version', 'Computers'], ...rows.map((r) => [r.name, r.email, dayOf(r.joined), dayOf(r.used), r.version, r.computers])].map((r) => r.map(cell).join(',')).join('\r\n');
+  return '\ufeff' + [['Name', 'Email', 'Registered', 'Downloaded', 'Last used', 'Version', 'Computers'], ...rows.map((r) => [r.name, r.email, dayOf(r.joined), r.downloaded ? dayOf(r.downloaded) : '', r.used ? dayOf(r.used) : '', r.version ?? '', r.computers])].map((r) => r.map(cell).join(',')).join('\r\n');
 }
 
-export const remove = (env, email) => env.DB.prepare('DELETE FROM people WHERE email = ?').bind(email).run();
+export async function remove(env, email) {
+  const [gone] = await env.DB.batch(['accounts', 'computers'].map((t) => env.DB.prepare(`DELETE FROM ${t} WHERE email = ?`).bind(email)));
+  return gone.meta.changes;
+}

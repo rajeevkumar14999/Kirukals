@@ -1,3 +1,5 @@
+import { secret } from './secret.js';
+
 // Names and emails were typed by strangers. They only ever go in as text.
 const $ = (id) => document.getElementById(id);
 const el = (tag, props = {}, ...inside) => { const e = Object.assign(document.createElement(tag), props); e.append(...inside); return e; };
@@ -66,10 +68,13 @@ async function list() {
     const off = el('button', { textContent: 'Remove' });
     off.setAttribute('aria-label', `Remove ${p.name}`);
     off.addEventListener('click', () => remove(p));
-    return el('tr', {}, el('td', { textContent: p.name }), el('td', { textContent: p.email }), el('td', { className: 'date', textContent: when(p.joined) }), el('td', { className: 'date', textContent: when(p.used) }), el('td', { textContent: p.version }), el('td', { className: 'num', textContent: p.computers }), el('td', {}, off));
+    const pass = el('button', { className: 'quiet', textContent: 'New password' });
+    pass.setAttribute('aria-label', `New password for ${p.name}`);
+    pass.addEventListener('click', () => reset(p));
+    return el('tr', {}, el('td', { textContent: p.name }), el('td', { textContent: p.email }), el('td', { className: 'date', textContent: when(p.joined) }), el('td', { className: 'date', textContent: p.downloaded ? when(p.downloaded) : '–' }), el('td', { className: 'date', textContent: p.used ? when(p.used) : 'Never' }), el('td', { textContent: p.version ?? '–' }), el('td', { className: 'num', textContent: p.computers }), el('td', {}, pass, off));
   }));
   $('empty').hidden = !!rows.length;
-  $('empty').textContent = look.q ? `Nobody matches “${look.q}”.` : 'Nobody has registered yet. People appear here once they register in a version of Kirukals that reports to this console.';
+  $('empty').textContent = look.q ? `Nobody matches “${look.q}”.` : 'Nobody has registered yet. People appear here once they register on kirukals.in.';
   const pages = Math.ceil(total / size);
   $('pages').hidden = pages < 2;
   $('where').textContent = `Page ${look.page + 1} of ${pages}`;
@@ -84,6 +89,25 @@ function remove(p) {
     await safely(async () => { await ask('/api/remove', post({ email: p.email })); await Promise.all([numbers(), list()]); });
   };
   $('sure').showModal();
+}
+
+/** For somebody who forgot theirs. It is shown once, to be sent to them. */
+function reset(p) {
+  $('for').textContent = `${p.name}, ${p.email}`;
+  $('fresh-say').textContent = 'The password they have now stops working. Check that the request came from this email.';
+  $('pass').hidden = true; $('fresh-yes').hidden = false; $('fresh-yes').disabled = false; $('fresh-no').textContent = 'Cancel';
+  $('fresh-yes').onclick = async () => {
+    $('fresh-yes').disabled = true;
+    try {
+      const letters = 'abcdefghjkmnpqrstuvwxyz23456789x', word = [...crypto.getRandomValues(new Uint8Array(12))].map((n) => letters[n % 32]).join('').replace(/(.{4})(?=.)/g, '$1-');
+      const { changed } = await ask('/api/password', post({ email: p.email, key: await secret(p.email, word) }));
+      if (!changed) throw new Error('That person is not in the list any more.');
+      $('fresh-say').textContent = 'Send this to them. It is not shown again. They can change it in Kirukals, under their picture.';
+      $('pass').textContent = word; $('pass').hidden = false;
+    } catch (e) { $('fresh-say').textContent = e.message; }
+    $('fresh-yes').hidden = true; $('fresh-no').textContent = 'Done';
+  };
+  $('fresh').showModal();
 }
 
 const safely = async (go) => { try { complain(''); await go(); } catch (e) { complain(e.message); } };

@@ -1,13 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { isDesktopApp } from '../downloads';
-import {
-  accountsExist,
-  emailLooksValid,
-  passwordStrength,
-  signIn,
-  signUp,
-} from '../auth/session';
+import { emailLooksValid, signIn } from '../auth/session';
 import '../styles/auth.css';
+
+const REGISTER = 'https://kirukals.in/account/';
 
 const SCRIPT_LINES = [
   { type: 'scene_heading', text: 'INT. WRITERS ROOM - NIGHT' },
@@ -48,9 +44,9 @@ function useTypewriter(enabled) {
 }
 
 export default function AuthPage({ onAuthed, theme, onToggleTheme }) {
-  // Somebody arriving at a device with no accounts on it is here to make one.
-  const [mode, setMode] = useState(() => (accountsExist() ? 'signin' : 'signup'));
-  const [values, setValues] = useState({ name: '', email: '', password: '', confirm: '' });
+  const [values, setValues] = useState({ email: '', password: '', old: '' });
+  // Set when this computer has scripts from before accounts were on the website.
+  const [askOld, setAskOld] = useState(false);
   // The installed app deliberately does not keep anyone signed in across a
   // restart, so there is nothing to offer to remember.
   const [remember, setRemember] = useState(!isDesktopApp());
@@ -65,12 +61,10 @@ export default function AuthPage({ onAuthed, theme, onToggleTheme }) {
     [],
   );
   const lines = useTypewriter(!reduceMotion);
-  const strength = passwordStrength(values.password);
-  const isSignup = mode === 'signup';
 
   useEffect(() => {
     firstFieldRef.current?.focus();
-  }, [mode]);
+  }, []);
 
   const set = (key) => (e) => {
     setValues((v) => ({ ...v, [key]: e.target.value }));
@@ -80,12 +74,9 @@ export default function AuthPage({ onAuthed, theme, onToggleTheme }) {
 
   const validate = () => {
     const next = {};
-    if (isSignup && !values.name.trim()) next.name = 'We need a name for the title page.';
     if (!values.email.trim()) next.email = 'Enter your email address.';
     else if (!emailLooksValid(values.email)) next.email = 'That does not look like an email address.';
     if (!values.password) next.password = 'Enter your password.';
-    else if (isSignup && values.password.length < 8) next.password = 'Use at least 8 characters.';
-    if (isSignup && values.confirm !== values.password) next.confirm = 'The two passwords do not match.';
     setErrors(next);
     return Object.keys(next).length === 0;
   };
@@ -96,25 +87,18 @@ export default function AuthPage({ onAuthed, theme, onToggleTheme }) {
     setBusy(true);
     setFormError('');
     try {
-      const session = isSignup
-        ? await signUp({ name: values.name, email: values.email, password: values.password })
-        : await signIn({
-            email: values.email,
-            password: values.password,
-            remember: remember && !isDesktopApp(),
-          });
+      const session = await signIn({
+        email: values.email,
+        password: values.password,
+        oldPassword: values.old,
+        remember: remember && !isDesktopApp(),
+      });
       onAuthed(session);
     } catch (err) {
       setFormError(err.message);
+      if (err.code === 'old-password') setAskOld(true);
       setBusy(false);
     }
-  };
-
-  const switchMode = () => {
-    setMode(isSignup ? 'signin' : 'signup');
-    setErrors({});
-    setFormError('');
-    setValues((v) => ({ ...v, password: '', confirm: '' }));
   };
 
   const field = (key) => ({
@@ -172,33 +156,19 @@ export default function AuthPage({ onAuthed, theme, onToggleTheme }) {
         <div className="sheet">
           <span className="sheet__holes" aria-hidden="true" />
 
-          <p className="sheet__slug">{isSignup ? 'FADE IN:' : 'INT. YOUR DESK - CONTINUOUS'}</p>
+          <p className="sheet__slug">INT. YOUR DESK - CONTINUOUS</p>
 
           <header className="sheet__head">
-            <h2 className="sheet__title">{isSignup ? 'New Writer' : 'Welcome Back'}</h2>
-            <p className="sheet__credit">{isSignup ? 'Written by' : 'Continue your draft'}</p>
+            <h2 className="sheet__title">Sign In</h2>
+            <p className="sheet__credit">Continue your draft</p>
           </header>
 
           <form className="sheet__form" onSubmit={submit} noValidate>
-            {isSignup && (
-              <div className="fld">
-                <label htmlFor="auth-name">Name</label>
-                <input
-                  {...field('name')}
-                  ref={firstFieldRef}
-                  type="text"
-                  autoComplete="name"
-                  placeholder="Jane Q. Screenwriter"
-                />
-                {errors.name && <p className="fld__error" id="auth-name-error">{errors.name}</p>}
-              </div>
-            )}
-
             <div className="fld">
               <label htmlFor="auth-email">Email</label>
               <input
                 {...field('email')}
-                ref={isSignup ? undefined : firstFieldRef}
+                ref={firstFieldRef}
                 type="email"
                 autoComplete="email"
                 placeholder="you@example.com"
@@ -212,8 +182,8 @@ export default function AuthPage({ onAuthed, theme, onToggleTheme }) {
                 <input
                   {...field('password')}
                   type={showPassword ? 'text' : 'password'}
-                  autoComplete={isSignup ? 'new-password' : 'current-password'}
-                  placeholder={isSignup ? 'At least 8 characters' : '••••••••'}
+                  autoComplete="current-password"
+                  placeholder="••••••••"
                 />
                 <button
                   type="button"
@@ -225,31 +195,20 @@ export default function AuthPage({ onAuthed, theme, onToggleTheme }) {
                 </button>
               </div>
               {errors.password && <p className="fld__error" id="auth-password-error">{errors.password}</p>}
-
-              {isSignup && values.password && (
-                <div className="strength" aria-live="polite">
-                  <div className="strength__track">
-                    <i data-score={strength.score} style={{ width: `${(strength.score / 5) * 100}%` }} />
-                  </div>
-                  <span>{strength.label}</span>
-                </div>
-              )}
             </div>
 
-            {isSignup && (
+            {askOld && (
               <div className="fld">
-                <label htmlFor="auth-confirm">Confirm password</label>
+                <label htmlFor="auth-old">Password you used here before</label>
                 <input
-                  {...field('confirm')}
+                  {...field('old')}
                   type={showPassword ? 'text' : 'password'}
-                  autoComplete="new-password"
-                  placeholder="Type it once more"
+                  autoComplete="off"
                 />
-                {errors.confirm && <p className="fld__error" id="auth-confirm-error">{errors.confirm}</p>}
               </div>
             )}
 
-            {!isSignup && !isDesktopApp() && (
+            {!isDesktopApp() && (
               <label className="remember">
                 <input
                   type="checkbox"
@@ -261,7 +220,7 @@ export default function AuthPage({ onAuthed, theme, onToggleTheme }) {
               </label>
             )}
 
-            {!isSignup && isDesktopApp() && (
+            {isDesktopApp() && (
               <p className="remember remember--fixed">
                 Closing Kirukals signs you out. Your scripts stay where they are.
               </p>
@@ -270,20 +229,18 @@ export default function AuthPage({ onAuthed, theme, onToggleTheme }) {
             {formError && <p className="sheet__alert" role="alert">{formError}</p>}
 
             <button className="sheet__submit" type="submit" disabled={busy}>
-              {busy ? 'One moment…' : isSignup ? 'Register' : 'Sign in'}
+              {busy ? 'One moment…' : 'Sign in'}
             </button>
 
             <p className="sheet__switch">
-              {isSignup ? 'Already registered here?' : 'New here?'}{' '}
-              <button type="button" onClick={switchMode}>
-                {isSignup ? 'Sign in' : 'Register here'}
-              </button>
+              New here?{' '}
+              <a href={REGISTER} target="_blank" rel="noreferrer">Register on kirukals.in</a>
             </p>
 
             <p className="sheet__note">
-              {isSignup
-                ? 'Register once on each computer. Your account and your scripts are kept on this one and are not sent anywhere, so keep your password safe: nobody can reset it for you.'
-                : 'Accounts are kept on the computer they were made on. If you registered on another one, register here with the same email.'}
+              Only an email registered on kirukals.in can sign in. You need the internet the first
+              time on each computer. Your scripts stay on this one.{' '}
+              <a href={`${REGISTER}#forgot`} target="_blank" rel="noreferrer">Forgot your password?</a>
             </p>
           </form>
 

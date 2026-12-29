@@ -33,10 +33,11 @@ export const TOOLS = [
 
 export const FAQ = [
   ['Is it really free?', 'Yes. Every feature, as many scripts as you like, and every export format. There is no trial and nothing to pay.'],
-  ['Do I need to register?', 'Yes. The first time you open Kirukals it asks for your name, an email address and a password, and it opens once you have registered. It takes a minute and works without the internet.'],
-  ['I shared the installer with a friend. Will it work?', 'Yes. They register with their own email on their computer, and start with their own empty library. Your account and your scripts do not travel with the file.'],
-  ['Can I use the same email on a second computer?', 'Yes, by registering there with it again. Each computer keeps its own account and scripts, so export a backup from one and import it in the other to carry your work across.'],
+  ['Do I need to register?', 'Yes, once on this website, with your name, an email address and a password. Then you can download Kirukals and sign in to it with that email. You need the internet the first time you sign in on a computer, and not after that.'],
+  ['I shared the installer with a friend. Will it work?', 'Only after they register here with their own email. Kirukals opens for registered emails and no others. They start with their own empty library, and your scripts do not travel with the file.'],
+  ['Can I use the same email on a second computer?', 'Yes. Sign in there with the same email and password. Each computer keeps its own scripts, so export a backup from one and import it in the other to carry your work across.'],
   ['Where are my scripts kept?', 'On your computer. They are never sent to us, which also means we cannot get them back for you. Turn on external backups to keep a second copy in a folder you choose.'],
+  ['Do you know who I am?', 'We know the name and email you registered with, and when and on how many computers you use Kirukals. We never see what you write. The privacy page has the details.'],
   ['Does it work on a Mac?', 'Not yet. Kirukals is for Windows 10 and 11.'],
   ['Why does Windows warn me about the installer?', 'The installer is not signed with a paid certificate yet, so Windows does not recognise the publisher. The download page shows what you will see, and how to check that the file is the real one.'],
   ['Can I write in Tamil?', 'Yes. You can type in Tamil, Hindi, Malayalam, Telugu, Kannada and other languages. The menus are in English.'],

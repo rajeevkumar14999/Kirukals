@@ -1,0 +1,33 @@
+<!--
+title: Register to download Kirukals
+description: Register with your email to download Kirukals for free, and use the same email and password to sign in to it.
+path: /account/
+-->
+<section class="wrap account">
+  <div class="account__box" id="ask">
+    <h1 id="title">Register to download</h1>
+    <p id="why">Free. You sign in to Kirukals with this email and password.</p>
+    <noscript><p class="account__bad">Registering needs JavaScript. Turn it on for this site and load the page again.</p></noscript>
+    <form id="account">
+      <div data-new><label for="name">Name</label><input id="name" autocomplete="name" maxlength="120" required></div>
+      <div><label for="email">Email</label><input id="email" type="email" autocomplete="username" maxlength="254" required></div>
+      <div><label for="password">Password</label>
+        <span class="account__pass"><input id="password" type="password" autocomplete="new-password" minlength="8" aria-describedby="least" required><button type="button" id="show" aria-pressed="false">Show</button></span>
+        <small id="least" data-new>At least 8 characters</small></div>
+      <p class="account__bad" id="wrong" role="alert" hidden></p>
+      <button class="btn btn--main btn--big" id="go">Register</button>
+      <p class="account__fine" data-new>By registering you agree that we keep your name and email, and when and on how many computers you use Kirukals. Never your scripts. <a href="/privacy/">Privacy</a></p>
+    </form>
+    <p class="account__swap"><span id="other">Already registered?</span> <button type="button" id="swap">Log in</button></p>
+    <details id="forgot"><summary>Forgot your password?</summary><p>Write to {{contact}} from the email you registered with, and we will send you a new one.</p></details>
+  </div>
+  <div class="account__box" id="done" hidden>
+    <h1 id="hello" tabindex="-1"></h1>
+    <p>Kirukals is ready for you. After installing it, sign in with <b id="mine"></b> and the password you just used.</p>
+    <a class="btn btn--main btn--big" id="get" href="/downloads/{{file}}" download>{{windows}}Download for free</a>
+    <p class="account__fine">Version {{version}}, Windows 10 and 11, 64-bit, {{size}}</p>
+    <p class="account__bad" id="not-windows" hidden>This download is for Windows. Open this page on a computer with Windows 10 or 11 to install it.</p>
+    <p><a href="/download/#installing">How to install it</a></p>
+  </div>
+</section>
+<script type="module" src="/account.js?{{stamp}}"></script>

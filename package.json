@@ -27,6 +27,7 @@
     "test:notepad": "electron test/notepad.cjs",
     "test:website": "electron test/website.cjs",
     "test:tabs": "electron test/tabs.cjs",
+    "test:account": "electron test/account.cjs",
     "test:build": "vite build --base ./",
     "console": "node console/try.mjs",
     "test:console": "node test/console.test.mjs",

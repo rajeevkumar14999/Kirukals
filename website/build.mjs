@@ -75,7 +75,12 @@ const slug = (t) => t.name.toLowerCase().replace(/ /g, '-');
 
 const windows = `<svg class="win" viewBox="0 0 30 30" aria-hidden="true"><rect width="30" height="30" rx="6" fill="#fff"/>${[[6, 6, '#f25022'], [15.5, 6, '#7fba00'], [6, 15.5, '#00a4ef'], [15.5, 15.5, '#ffb900']].map(([x, y, fill]) => `<path fill="${fill}" d="M${x} ${y}h8.5v8.5h-8.5z"/>`).join('')}</svg>`;
 
+// Where somebody can ask about their details. The privacy page promises one.
+const CONTACT = 'rajeevkumar14999@gmail.com';
+if (CLOUDFLARE && !CONTACT) fail('The privacy page needs a contact address: set CONTACT in website/build.mjs.');
+
 const values = {
+  contact: CONTACT ? `<a href="mailto:${CONTACT}">${CONTACT}</a>` : '<b>[contact address to be added]</b>',
   windows,
   site: SITE,
   stamp: Date.now().toString(36),
@@ -101,6 +106,7 @@ const fill = (text, more) => text.replace(/\{\{(\w+)\}\}/g, (_, key) => ({ ...va
 
 fs.rmSync(OUT, { recursive: true, force: true });
 fs.cpSync(path.join(HERE, 'static'), OUT, { recursive: true });
+fs.copyFileSync(path.join(ROOT, 'console', 'public', 'secret.js'), path.join(OUT, 'secret.js'));
 const layout = fs.readFileSync(path.join(HERE, 'pages', 'layout.html'), 'utf8').replace(/\r\n/g, '\n');
 const page = (name, to) => {
   const [, head, body] = fs.readFileSync(path.join(HERE, 'pages', name), 'utf8').replace(/\r\n/g, '\n').match(/^<!--\n([\s\S]*?)-->\n([\s\S]*)$/);
@@ -110,9 +116,11 @@ const page = (name, to) => {
 };
 page('index.html', 'index.html');
 page('download.html', 'download/index.html');
+page('account.html', 'account/index.html');
+page('privacy.html', 'privacy/index.html');
 page('404.html', '404.html');
 fs.writeFileSync(path.join(OUT, 'robots.txt'), `User-agent: *\nAllow: /\nSitemap: ${SITE}/sitemap.xml\n`);
-fs.writeFileSync(path.join(OUT, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${['/', '/download/'].map((p) => `<url><loc>${SITE}${p}</loc></url>`).join('')}</urlset>\n`);
+fs.writeFileSync(path.join(OUT, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${['/', '/download/', '/account/', '/privacy/'].map((p) => `<url><loc>${SITE}${p}</loc></url>`).join('')}</urlset>\n`);
 
 /* ---------- the installer, where the pages and the app look for it ---------- */
 
