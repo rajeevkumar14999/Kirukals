@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Kirukals console</title>
+  <link rel="icon" href="/icon.png">
+  <link rel="stylesheet" href="/console.css">
+  <script src="/console.js" defer></script>
+</head>
+<body>
+  <header class="top">
+    <img src="/icon.png" alt="" width="30" height="30"><h1>Kirukals console</h1>
+    <p id="who"></p><button class="btn" id="leave">Sign out</button>
+  </header>
+  <main>
+    <p class="note" id="local" hidden>Trying it out on this computer. All the people and numbers here are made up.</p>
+    <p class="note note--bad" id="trouble" role="alert" hidden></p>
+    <dl class="figures" id="figures"></dl>
+    <section class="charts" id="charts" aria-label="The last 30 days"></section>
+    <section>
+      <div class="bar">
+        <h2>People <span id="count"></span></h2>
+        <input id="find" type="search" placeholder="Find a name or email" aria-label="Find a name or email">
+        <a class="btn" href="/api/people.csv" download>Download as a spreadsheet</a>
+      </div>
+      <div class="scroll">
+        <table>
+          <thead><tr>
+            <th><button data-sort="name">Name</button></th><th><button data-sort="email">Email</button></th>
+            <th><button data-sort="joined">Registered</button></th><th><button data-sort="used">Last used</button></th>
+            <th>Version</th><th class="num">Computers</th><th><span class="sr">Remove</span></th>
+          </tr></thead>
+          <tbody id="rows"></tbody>
+        </table>
+      </div>
+      <p class="empty" id="empty" hidden></p>
+      <nav class="pages" id="pages" aria-label="Pages" hidden><button class="btn" id="back">Previous</button><span id="where"></span><button class="btn" id="next">Next</button></nav>
+      <p class="fine">Emails are as people typed them and have not been confirmed. Scripts, notes and passwords never leave their computers.</p>
+    </section>
+    <section>
+      <h2>Downloads by version</h2>
+      <table class="small"><thead><tr><th>Version</th><th class="num">Downloads</th></tr></thead><tbody id="versions"></tbody></table>
+      <p class="fine">Counted by GitHub. It includes updates and repeat downloads, and does not say who.</p>
+    </section>
+  </main>
+  <dialog id="sure"><form method="dialog">
+    <h2>Remove this person?</h2><p id="whom"></p>
+    <p>Their details are deleted from this console and cannot be brought back. Kirukals and their scripts stay on their computer.</p>
+    <div class="bar"><button class="btn" value="no" autofocus>Keep</button><button class="btn btn--bad" value="yes">Remove</button></div>
+  </form></dialog>
+</body>
+</html>
