@@ -28,6 +28,8 @@
     "test:website": "electron test/website.cjs",
     "test:tabs": "electron test/tabs.cjs",
     "test:build": "vite build --base ./",
+    "console": "node console/try.mjs",
+    "test:console": "node test/console.test.mjs",
     "website": "node website/build.mjs",
     "website:cloudflare": "node website/build.mjs --cloudflare",
     "website:pictures": "npm run test:build && electron website/pictures/take.cjs",
