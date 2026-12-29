@@ -27,7 +27,8 @@ app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion');
 app.whenReady().then(async () => {
   nativeTheme.themeSource = 'light';
   await wait(800);
-  const win = new BrowserWindow({ webPreferences: { backgroundThrottling: false }, width: 1366, height: 860, useContentSize: true, show: true });
+  const win = new BrowserWindow({ webPreferences: { backgroundThrottling: false }, width: 1366, height: 860, focusable: false, useContentSize: true, show: true });
+  win.setIgnoreMouseEvents(true); // the wheel would scroll the page away from what is being measured
   const run = (code) => win.webContents.executeJavaScript(`(async () => { const wait = (ms) => new Promise((r) => setTimeout(r, ms)); ${code} })()`, true);
   const go = async (to) => { await win.loadURL(AT + to); await wait(500); };
   // The editor holds on to a page with something unsaved. Nothing here is.
@@ -130,11 +131,35 @@ app.whenReady().then(async () => {
   eq(await run(`${moving} > 0;`), true, 'the drawings move');
   eq(await run(`document.querySelector('.hold').click(); await wait(700); ${moving};`), 0, 'and stop when paused');
   eq(await run(`document.querySelector('.hold').click(); await wait(100); ${moving} > 0;`), true, 'and go on again');
+  // Every card has a drawing of its own. It moves on screen, waits off it, and stays off the words.
+  for (const width of [360, 768, 1265]) {
+    win.setContentSize(width, 700);
+    await go('/');
+    eq(await run(`const cards = [...document.querySelectorAll('.card')], art = cards.map((c) => c.querySelector('.art svg').innerHTML);
+      const bad = new Set(), all = document.getAnimations().filter((a) => a.effect.target.closest('.art'));
+      all.forEach((a) => a.pause());
+      for (let at = 1; at < 9; at += 0.8) {
+        all.forEach((a) => { a.currentTime = at * 1000; });
+        for (const c of cards) {
+          const edge = c.getBoundingClientRect(), words = [...c.querySelectorAll('h3, p')].map((el) => el.getBoundingClientRect());
+          for (const p of c.querySelectorAll('.art path')) {
+            const a = p.getBoundingClientRect();
+            if (!(a.width || a.height) || !p.checkVisibility({ opacityProperty: true })) continue;
+            if (a.left < edge.left || a.right > edge.right || a.top < edge.top || words.some((b) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top + 3)) bad.add(c.id);
+          }
+        }
+      }
+      return [new Set(art).size, [...bad]];`), [19, []], `all 19 cards have their own drawing, clear of the words, at ${width}`);
+  }
+  await go('/');
+  eq(await run(`const going = (id) => document.getAnimations().some((a) => a.playState === 'running' && a.effect.target.closest('#' + id + ' .art'));
+    const before = going('pitch-deck'); document.getElementById('pitch-deck').scrollIntoView({ behavior: 'instant' }); await wait(500); return [before, going('pitch-deck')];`), [false, true], 'a card moves only while it can be seen');
   win.webContents.debugger.attach();
   await win.webContents.debugger.sendCommand('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
   await go('/');
   eq(await run(`return [document.getAnimations().length, !!document.querySelector('.hold'), getComputedStyle(document.querySelector('.doodle .pen')).strokeDashoffset];`), [0, false, '0px'], 'for someone who asks for less motion they are finished drawings');
   await shoot('calm');
+  eq(await run(`return [...document.querySelectorAll('.card')].filter((c) => { const r = c.querySelector('.art svg').getBoundingClientRect(); return ![...c.querySelectorAll('.art .pen')].some((p) => p.checkVisibility({ opacityProperty: true }) && getComputedStyle(p).strokeDashoffset === '0px') || r.width < 60; }).map((c) => c.id);`), [], 'and so is the one on every card');
   await go('/download/');
   eq(await run(`const seen = (s) => document.querySelector(s).checkVisibility({ opacityProperty: true }); return [document.getAnimations().length, seen('.wad'), seen('.draft'), seen('.throw__on')];`), [0, true, false, false], 'and the draft stays crushed in the hand');
   win.webContents.debugger.detach();

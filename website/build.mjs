@@ -27,6 +27,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { PATHS } from '../src/iconPaths.js';
+import { card } from './cards.mjs';
 import { doodle, drafts, hero, wobble } from './doodles.mjs';
 import { FAQ, GROUPS, TOOLS } from './tools.mjs';
 
@@ -83,7 +84,7 @@ const values = {
   released: new Date(said('releaseDate')).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }),
   sha256: hash('sha256', 'hex').toUpperCase(),
   chips: GROUPS.map((g) => `      <button aria-pressed="false" data-show="${g.id}">${g.label}</button>`).join('\n'),
-  cards: TOOLS.map((t) => `      <li class="card" id="${slug(t)}" data-group="${t.group}">${icon(t.icon)}<h3>${esc(t.name)}</h3><p>${esc(t.text)}</p></li>`).join('\n'),
+  cards: TOOLS.map((t, i) => `      <li class="card" id="${slug(t)}" data-group="${t.group}">${card(t.icon, (i % 4) * 0.15)}<h3>${esc(t.name)}</h3><p>${esc(t.text)}</p></li>`).join('\n'),
   hero,
   wobble,
   drafts,

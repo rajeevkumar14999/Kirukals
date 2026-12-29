@@ -36,7 +36,7 @@ if (chips) {
 const scene = document.querySelector('.scene, .toss');
 if (scene && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
   const hero = scene.parentElement;
-  const drawings = [scene, ...document.querySelectorAll('.doodle:not(.scene *, .toss *)')];
+  const drawings = [scene, ...document.querySelectorAll('.doodle:not(.scene *, .toss *), .art')];
   const seen = new Set();
   let stopped = false;
   const settle = () => drawings.forEach((d) => d.classList.toggle('still', stopped || !seen.has(d)));
