@@ -1,5 +1,8 @@
 // Everything on these pages works without this file; it only adds conveniences.
 
+// Somebody who typed http:// is moved to the encrypted address.
+if (location.protocol === 'http:' && /(^|\.)kirukals\.in$/.test(location.hostname)) location.replace(`https://${location.host}${location.pathname}${location.search}${location.hash}`);
+
 // The top bar lifts off once the page moves under it.
 const top_ = document.querySelector('.top');
 const lift = () => top_.classList.toggle('top--off', scrollY > 4);
@@ -55,8 +58,14 @@ if (scene && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
 
   const hold = document.createElement('button');
   hold.className = 'hold';
+  const NS = 'http://www.w3.org/2000/svg';
+  const sign = document.createElementNS(NS, 'svg');
+  sign.setAttribute('viewBox', '0 0 12 12');
+  sign.setAttribute('aria-hidden', 'true');
+  sign.append(document.createElementNS(NS, 'path'));
+  hold.append(sign);
   const face = () => {
-    hold.innerHTML = `<svg viewBox="0 0 12 12" aria-hidden="true"><path d="${stopped ? 'M2 0l10 6-10 6z' : 'M1 0h3v12H1zM8 0h3v12H8z'}"/></svg>`;
+    sign.firstChild.setAttribute('d', stopped ? 'M2 0l10 6-10 6z' : 'M1 0h3v12H1zM8 0h3v12H8z');
     hold.title = stopped ? 'Play the drawings' : 'Pause the drawings';
     hold.setAttribute('aria-label', hold.title);
   };

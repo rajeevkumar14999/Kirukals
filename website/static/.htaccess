@@ -6,7 +6,7 @@ AddType text/yaml .yml
 AddType font/woff2 .woff2
 
 <IfModule mod_headers.c>
-  Header set X-Content-Type-Options nosniff
+  # (security.mjs)
   # The app's updater reads latest.yml, which must never be an old copy.
   <FilesMatch "(\.html|\.yml)$">
     Header set Cache-Control "no-cache"
