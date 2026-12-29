@@ -63,6 +63,7 @@ if (scene && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
   face();
   hold.addEventListener('click', () => {
     stopped = !stopped;
+    document.documentElement.classList.toggle('held', stopped); // the buttons wait too
     face();
     settle();
   });
