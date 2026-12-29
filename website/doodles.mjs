@@ -7,10 +7,10 @@
  *   fill(d, colour, at)   colour, appearing `at` seconds in
  *   pen(d, at, for)       a stroke, drawn from `at`, taking `for` seconds
  */
-const fill = (d, colour, at = 0.7) => `<path class="ink-fill" style="--at:${at}s;fill:var(--${colour})" d="${d}"/>`;
-const pen = (d, at = 0, takes = 0.6, more = '') => `<path class="pen" pathLength="1" style="--at:${at}s;--for:${takes}s${more}" d="${d}"/>`;
-const group = (name, ...parts) => `<g class="${name}">${parts.join('')}</g>`;
-const ring = (x, y, r) => `M${x - r} ${y + 1}C${x - r} ${y - r * 0.6} ${x - r * 0.5} ${y - r} ${x + 1} ${y - r}C${x + r * 0.6} ${y - r} ${x + r} ${y - r * 0.5} ${x + r} ${y}C${x + r} ${y + r * 0.6} ${x + r * 0.5} ${y + r} ${x} ${y + r}C${x - r * 0.6} ${y + r} ${x - r} ${y + r * 0.5} ${x - r + 1} ${y - 3}`;
+export const fill = (d, colour, at = 0.7) => `<path class="ink-fill" style="--at:${at}s;fill:var(--${colour})" d="${d}"/>`;
+export const pen = (d, at = 0, takes = 0.6, more = '') => `<path class="pen" pathLength="1" style="--at:${at}s;--for:${takes}s${more}" d="${d}"/>`;
+export const group = (name, ...parts) => `<g class="${name}">${parts.join('')}</g>`;
+export const ring = (x, y, r) => `M${x - r} ${y + 1}C${x - r} ${y - r * 0.6} ${x - r * 0.5} ${y - r} ${x + 1} ${y - r}C${x + r * 0.6} ${y - r} ${x + r} ${y - r * 0.5} ${x + r} ${y}C${x + r} ${y + r * 0.6} ${x + r * 0.5} ${y + r} ${x} ${y + r}C${x - r * 0.6} ${y + r} ${x - r} ${y + r * 0.5} ${x - r + 1} ${y - 3}`;
 
 // A crushed sheet, 60 across, with what is left of its lines.
 const BALL = 'M10 22L20 8L34 10L46 6L54 20L52 34L56 44L42 54L28 50L14 54L6 40Z';
@@ -146,4 +146,4 @@ export const hero = `<div class="scene" aria-hidden="true">
   </div>`;
 
 // Three takes of the same wobble. Stepping between them is what makes a drawing look alive.
-export const wobble = `<svg class="sr" aria-hidden="true">${[3, 11, 27].map((seed, i) => `<filter id="wobble-${i}" x="-10%" y="-10%" width="120%" height="120%"><feTurbulence type="fractalNoise" baseFrequency="0.022" numOctaves="2" seed="${seed}"/><feDisplacementMap in="SourceGraphic" scale="5"/></filter>`).join('')}</svg>`;
+export const wobble = `<svg class="sr" aria-hidden="true">${[3, 11, 27].map((seed, i) => `<filter id="wobble-${i}" x="-10%" y="-10%" width="120%" height="120%"><feTurbulence type="fractalNoise" baseFrequency="0.022" numOctaves="2" seed="${seed}"/><feDisplacementMap in="SourceGraphic" scale="5"/></filter>`).join('')}<filter id="wobble-card" x="-20%" y="-20%" width="140%" height="140%"><feTurbulence type="fractalNoise" baseFrequency="0.03" numOctaves="1" seed="5"/><feDisplacementMap in="SourceGraphic" scale="3"/></filter></svg>`;

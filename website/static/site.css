@@ -159,13 +159,66 @@ img { display: block; max-width: 100%; height: auto; }
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 14px; list-style: none; }
 .card { height: 100%; padding: 22px 20px 24px; background: #fff; border: 1px solid var(--line); border-radius: 12px; scroll-margin-top: 96px; transition: border-color .15s, box-shadow .15s; }
 .card:target { border-color: var(--hue); box-shadow: 0 6px 20px rgb(22 24 29 / 0.08); }
-.card svg { width: 46px; height: 46px; padding: 10px; background: var(--hue); border-radius: 10px; color: #fff; }
-.card h3 { margin-top: 16px; font-size: 20px; font-weight: 700; letter-spacing: -0.01em; }
+.art { display: block; width: 104px; margin-left: -8px; }
+.card h3 { margin-top: 14px; font-size: 20px; font-weight: 700; letter-spacing: -0.01em; }
 .card p { margin-top: 7px; color: var(--soft); font-size: 16px; line-height: 1.45; }
-[data-group='write'] { --hue: var(--write); }
-[data-group='files'] { --hue: var(--files); }
-[data-group='review'] { --hue: var(--review); }
-[data-group='plan'] { --hue: var(--plan); }
+[data-group='write'] { --hue: var(--write); --wash: #f6cf86; }
+[data-group='files'] { --hue: var(--files); --wash: var(--sky); }
+[data-group='review'] { --hue: var(--review); --wash: var(--rose); }
+[data-group='plan'] { --hue: var(--plan); --wash: var(--leaf); }
+
+/* the drawings on the cards (cards.mjs). Each goes round once in --loop. */
+.art { --loop: 7s; --on: calc(var(--late) + .9s); --mark: #ffe27a; --glass: rgb(255 255 255 / .8); }
+.art svg { display: block; width: 100%; height: auto; overflow: visible; filter: url(#wobble-card); }
+.art .pen { stroke-width: 3.2; }
+.art .ink .pen { animation: ink var(--loop) calc(var(--on) + var(--n) * .3s) infinite backwards; }
+@keyframes ink { 0% { stroke-dashoffset: 1.1; } 6%, 86% { stroke-dashoffset: 0; opacity: 1; } 90%, 99% { stroke-dashoffset: 0; opacity: 0; } 100% { stroke-dashoffset: 1.1; opacity: 0; } }
+.pop { transform-box: fill-box; transform-origin: center; animation: pop var(--loop) calc(var(--on) + var(--n) * .3s) infinite backwards; }
+@keyframes pop { 0% { transform: scale(0); } 4% { transform: scale(1.2); } 7%, 88% { transform: none; } 92%, 100% { transform: scale(0); } }
+.fall { animation: fall var(--loop) calc(var(--on) + var(--n, 0) * .3s) infinite backwards; }
+@keyframes fall { 0% { transform: var(--from); opacity: 0; animation-timing-function: cubic-bezier(.5, 0, .9, .5); } 1.5% { opacity: 1; } 9% { transform: none; } 11% { transform: translateY(-3px); } 13%, 90% { transform: none; opacity: 1; } 95%, 100% { transform: none; opacity: 0; } }
+.nudge { transform-origin: 50px 80px; animation: nudge calc(var(--loop) * .7) var(--on) infinite; }
+.fan { transform: var(--to); transform-origin: 50px 80px; animation: fan calc(var(--loop) * .7) var(--on) infinite; }
+@keyframes fan { 0%, 40%, 100% { transform: var(--to); } 55%, 72% { transform: none; } }
+@keyframes nudge { 0%, 100% { transform: none; } 18%, 55% { transform: var(--to); } 75% { transform: none; } }
+.art .dots .pen { animation: dots 1.2s calc(var(--on) + var(--n) * .18s) infinite; }
+@keyframes dots { 0%, 50%, 100% { transform: none; } 25% { transform: translateY(-4px); } }
+
+.jot { animation: jot var(--loop) var(--on) infinite; }
+@keyframes jot { 0% { transform: translate(-29px, -54px); } 6% { transform: translate(-6px, -54px); } 8% { transform: translate(-29px, -42px); } 13% { transform: translate(5px, -42px); } 15% { transform: translate(-29px, -33px); } 20% { transform: translate(0, -33px); } 22% { transform: translate(-20px, -21px); } 26% { transform: translate(-4px, -21px); } 28% { transform: translate(-24px, -11px); } 33% { transform: translate(2px, -11px); } 42%, 88% { transform: none; } 100% { transform: translate(-29px, -54px); } }
+.leaf { transform-origin: 48px 20px; animation: leaf calc(var(--loop) * .7) var(--on) infinite; }
+@keyframes leaf { 0%, 45% { transform: none; opacity: 1; animation-timing-function: ease-in; } 62% { transform: scaleY(-.28) skewX(8deg); opacity: 1; } 66%, 90% { transform: scaleY(-.2); opacity: 0; } 91% { transform: none; opacity: 0; } 100% { transform: none; opacity: 1; } }
+.glow { transform-box: fill-box; transform-origin: left; animation: glow calc(var(--loop) * .7) var(--on) infinite backwards; }
+@keyframes glow { 0% { transform: scaleX(0); } 14%, 80% { transform: none; opacity: 1; } 95%, 100% { transform: none; opacity: 0; } }
+.plane { animation: plane var(--loop) var(--on) infinite; }
+@keyframes plane { 0%, 46% { transform: none; } 12% { transform: translate(-3px, 4px) rotate(-3deg); } 24% { transform: translate(3px, -4px) rotate(2deg); } 50% { transform: translate(-8px, 6px); animation-timing-function: ease-in; opacity: 1; } 60% { transform: translate(70px, -50px) scale(.7); opacity: 0; } 61% { transform: translate(-60px, 40px) scale(.6); opacity: 0; } 74%, 100% { transform: none; opacity: 1; } }
+.trail .pen { animation: ink var(--loop) calc(var(--on) - var(--loop) * .3) infinite backwards; }
+.round { transform-origin: 50px 66px; animation: round calc(var(--loop) * .7) var(--on) infinite; }
+@keyframes round { 0%, 10% { transform: none; } 45%, 100% { transform: rotate(360deg); } }
+.marker .pen { animation: ink calc(var(--loop)) var(--on) infinite backwards; }
+.grow { transform-origin: 50px 88px; animation: grow var(--loop) calc(var(--on) + var(--n) * .15s) infinite backwards; }
+@keyframes grow { 0% { transform: scaleY(0); } 8% { transform: scaleY(1.08); } 11%, 88% { transform: none; } 100% { transform: scaleY(0); } }
+.look { animation: look var(--loop) var(--on) infinite; }
+@keyframes look { 0%, 15%, 100% { transform: none; } 32%, 42% { transform: translate(18px, 14px); } 60%, 75% { transform: translate(38px, -4px); } }
+.art text { fill: var(--ink); font: 800 12.5px Figtree, sans-serif; letter-spacing: .04em; }
+.mark text { fill: var(--hue); font-size: 12.5px; }
+.mark { animation: mark calc(var(--loop) * .7) var(--on) steps(1) infinite backwards; }
+@keyframes mark { 0% { opacity: 0; } 22% { opacity: 1; } 96%, 100% { opacity: 0; } }
+.stamp { transform: translate(24px, -8px) rotate(14deg); transform-origin: 50px 50px; animation: stamp calc(var(--loop) * .7) var(--on) infinite; }
+@keyframes stamp { 0%, 10% { transform: translate(24px, -8px) rotate(14deg); } 17% { transform: translate(0, -8px) rotate(-22deg); animation-timing-function: ease-in; } 22%, 27% { transform: translate(0, 13px) rotate(-22deg); } 40%, 100% { transform: translate(24px, -8px) rotate(14deg); } }
+.pin { transform-origin: 50px 62px; animation: pin calc(var(--loop) * .8) var(--on) infinite; }
+@keyframes pin { 0%, 24%, 100% { transform: none; } 32% { transform: translate(14px, -16px); animation-timing-function: ease-in; } 39% { transform: translate(28px, 8px) scale(1.06, .9); } 43%, 62% { transform: translate(28px, 6px); } 70% { transform: translate(4px, -14px); animation-timing-function: ease-in; } 78% { transform: translate(-22px, 10px) scale(1.06, .9); } 82%, 92% { transform: translate(-22px, 8px); } }
+.swing { transform-origin: 50px 13px; animation: swing 3.2s var(--on) ease-in-out infinite; }
+@keyframes swing { 0%, 100% { transform: none; } 25% { transform: rotate(9deg); } 75% { transform: rotate(-9deg); } }
+.frame { transform-origin: 50px 46px; animation: frame var(--loop) var(--on) infinite; }
+@keyframes frame { 0%, 14%, 100% { transform: none; } 24%, 42% { transform: scale(.72, .78); } 52%, 84% { transform: scale(.4, .5); } }
+.rec { animation: rec 1.2s var(--on) steps(1) infinite; }
+@keyframes rec { 0%, 100% { opacity: 1; } 50% { opacity: 0; } }
+.slide--b, .slide--c { opacity: 0; }
+.slide { animation: slide var(--loop) var(--on) infinite; }
+.slide--b { animation-delay: calc(var(--on) - var(--loop) * 2 / 3); }
+.slide--c { animation-delay: calc(var(--on) - var(--loop) / 3); }
+@keyframes slide { 0%, 29% { opacity: 1; transform: none; } 33.3% { opacity: 0; transform: translateX(-10px); } 34%, 95% { opacity: 0; transform: translateX(10px); } 100% { opacity: 1; transform: none; } }
 
 .show { display: grid; grid-template-columns: 5fr 8fr; align-items: center; gap: 56px; padding: 88px 0 0; }
 .show--flip { grid-template-columns: 8fr 5fr; padding-bottom: 96px; }
@@ -340,8 +393,8 @@ pre { margin: 12px 0 16px; padding: 14px 16px; overflow-x: auto; background: var
   .top .btn { padding: 9px 12px; font-size: 15px; }
   .top .brand { font-size: 19px; gap: 8px; }
   .grid { grid-template-columns: 1fr; gap: 10px; }
-  .card { display: grid; grid-template-columns: 46px 1fr; gap: 0 16px; padding: 16px; }
-  .card svg { grid-row: span 2; }
+  .card { display: grid; grid-template-columns: 76px 1fr; gap: 0 16px; padding: 16px; }
+  .art { grid-row: span 2; width: 76px; }
   .card h3 { margin-top: 0; font-size: 18px; }
   .card p { margin-top: 4px; }
 }
