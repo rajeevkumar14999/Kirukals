@@ -7,7 +7,7 @@ import { passwordStrength, changePassword as changeLocalPassword } from '../auth
  *
  * The current one is asked for even though the person is already signed in.
  * Being signed in proves a browser was left open, not that the owner is at the
- * keyboard — and on a local account there is no email to recover through, so
+ * keyboard — so
  * an unlocked laptop would otherwise be enough to take someone's work away.
  */
 export default function PasswordDialog({ session, onClose, onDone }) {
@@ -57,7 +57,7 @@ export default function PasswordDialog({ session, onClose, onDone }) {
     return (
       <Modal title="Password changed" onClose={onClose}>
         <p className="hint">
-          Done. Use the new password the next time you sign in on this machine.
+          Done. Use the new password the next time you sign in.
         </p>
         <div className="modal__actions">
           <button className="btn btn--primary" onClick={onClose}>Close</button>
@@ -111,7 +111,7 @@ export default function PasswordDialog({ session, onClose, onDone }) {
           {session?.email
             ? `Changing the password for ${session.email}.`
             : 'Changing the password for this account.'}
-          {' This account lives on this machine, so the change applies here.'}
+          {' It changes for kirukals.in and every computer you sign in on, so you need the internet for this.'}
         </p>
 
         <div className="modal__actions">

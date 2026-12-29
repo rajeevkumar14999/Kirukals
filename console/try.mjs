@@ -16,11 +16,13 @@ const chance = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483
 
 const first = ['Asha', 'Ben', 'Chitra', 'Dev', 'Esther', 'Farid', 'Gita', 'Hari', 'Isha', 'Jonas', 'Kavya', 'Leela'];
 const last = ['Iyer', 'Thomas', 'Menon', 'Rao', 'Khan', 'Das', 'Pillai', 'Nair'];
-const sql = ['DELETE FROM people;', 'DELETE FROM downloads;'];
+const sql = ['DELETE FROM accounts;', 'DELETE FROM computers;', 'DELETE FROM downloads;'];
 for (let i = 0; i < 64; i += 1) {
   const a = first[i % first.length], b = last[(i * 5) % last.length], joined = Math.floor(now - chance() * 29 * DAY), used = Math.floor(joined + chance() * (now - joined));
-  // Every ninth person has registered on a second computer too.
-  for (let pc = 0; pc < (i % 9 ? 1 : 2); pc += 1) sql.push(`INSERT INTO people VALUES ('made-up-${i}-${pc}', 'none', '${a} ${b}', '${a}.${b}${i}@example.com', '${chance() < 0.7 ? '1.10.11' : '1.10.10'}', 1, ${joined}, ${used});`.replace(/'(\w+\.\w+@example\.com)'/, (m) => m.toLowerCase()));
+  const email = `${a}.${b}${i}@example.com`.toLowerCase(), came = i % 7 > 0;
+  sql.push(`INSERT INTO accounts VALUES ('${email}', '${a} ${b}', 'none', 'none', 1, ${joined}, ${came ? joined + 60 : 'NULL'});`);
+  // Every ninth person signs in on a second computer too, and every seventh never downloaded it.
+  for (let pc = 0; came && pc < (i % 9 ? 1 : 2); pc += 1) sql.push(`INSERT INTO computers VALUES ('${email}', 'made-up-${pc}', '${chance() < 0.7 ? '1.10.11' : '1.10.10'}', ${used});`);
 }
 const visits = {};
 let old = 0, fresh = 0;

@@ -6,7 +6,7 @@
   <title>Kirukals console</title>
   <link rel="icon" href="/icon.png">
   <link rel="stylesheet" href="/console.css">
-  <script src="/console.js" defer></script>
+  <script type="module" src="/console.js"></script>
 </head>
 <body>
   <header class="top">
@@ -28,15 +28,15 @@
         <table>
           <thead><tr>
             <th><button data-sort="name">Name</button></th><th><button data-sort="email">Email</button></th>
-            <th><button data-sort="joined">Registered</button></th><th><button data-sort="used">Last used</button></th>
-            <th>Version</th><th class="num">Computers</th><th><span class="sr">Remove</span></th>
+            <th><button data-sort="joined">Registered</button></th><th>Downloaded</th><th><button data-sort="used">Last used</button></th>
+            <th>Version</th><th class="num">Computers</th><th><span class="sr">Change</span></th>
           </tr></thead>
           <tbody id="rows"></tbody>
         </table>
       </div>
       <p class="empty" id="empty" hidden></p>
       <nav class="pages" id="pages" aria-label="Pages" hidden><button class="btn" id="back">Previous</button><span id="where"></span><button class="btn" id="next">Next</button></nav>
-      <p class="fine">Emails are as people typed them and have not been confirmed. Scripts, notes and passwords never leave their computers.</p>
+      <p class="fine">Emails are as people typed them and have not been confirmed. Scripts, notes and passwords never leave their computers. A new password replaces the one they forgot.</p>
     </section>
     <section>
       <h2>Downloads by version</h2>
@@ -45,9 +45,14 @@
     </section>
   </main>
   <dialog id="sure"><form method="dialog">
-    <h2>Remove this person?</h2><p id="whom"></p>
-    <p>Their details are deleted from this console and cannot be brought back. Kirukals and their scripts stay on their computer.</p>
+    <h2>Remove this person?</h2><p class="whom" id="whom"></p>
+    <p>Their account is deleted and cannot be brought back. Kirukals refuses their email the next time it is online. Their scripts stay on their computer.</p>
     <div class="bar"><button class="btn" value="no" autofocus>Keep</button><button class="btn btn--bad" value="yes">Remove</button></div>
+  </form></dialog>
+  <dialog id="fresh"><form method="dialog">
+    <h2>Give a new password?</h2><p class="whom" id="for"></p>
+    <p id="fresh-say"></p><p class="pass" id="pass" hidden></p>
+    <div class="bar"><button class="btn" value="no" id="fresh-no" autofocus>Cancel</button><button class="btn btn--ink" type="button" id="fresh-yes">Make one</button></div>
   </form></dialog>
 </body>
 </html>

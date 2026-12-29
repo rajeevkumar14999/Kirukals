@@ -1,9 +1,12 @@
 /**
  * The account store.
  *
- * Accounts belong to the device they were made on. There is no server to ask
- * and nothing is sent anywhere, which is the point: a writer's work, and the
- * account that opens it, stay on their own machine.
+ * Somebody registers on kirukals.in before downloading, and only an email that
+ * is registered there can sign in here. The answer is remembered, so that
+ * after the first time they can write without the internet. What they write
+ * stays on their own machine: only their email, something made from the
+ * password (never the password), a random number for this computer and the
+ * version are sent. See electron/account.cjs.
  *
  * Passwords are never stored — what is kept is a PBKDF2-SHA256 hash (200k
  * iterations) with a per-user random salt, so a glance at localStorage does
@@ -13,6 +16,7 @@
  * somebody who already has the machine.
  */
 
+import { secret } from '../../console/public/secret.js';
 import { adoptGuestLibrary, scriptCountFor } from '../screenplay/storage.js';
 
 const USERS_KEY = 'kirukals.users';
@@ -125,57 +129,67 @@ function strandedUid(email, users) {
   return match ? match.uid : null;
 }
 
-const NEEDS_PASSWORD =
-  'This account has no password yet, because it used to sign in online. Create an account here with the same email and your scripts will be waiting in it.';
-
-export async function signUp({ name, email, password }) {
-  const cleanEmail = normalizeEmail(email);
-  const cleanName = String(name || '').trim();
-
-  if (!cleanName) throw new Error('Tell us what to put on the title page.');
-  if (!emailLooksValid(cleanEmail)) throw new Error('That email address does not look right.');
-  if (String(password).length < 8) throw new Error('Use at least 8 characters for your password.');
-
-  const users = readUsers();
-  const existing = users.find((u) => u.email === cleanEmail);
-  // One made through Google has no password, so this is where it gets one.
-  if (existing?.hash) {
-    throw new Error('An account already exists for that email. Try signing in.');
+/** Ask kirukals.in. Status 0 means that nobody could be reached. */
+async function ask(what, said) {
+  try {
+    return (await window.kirukals.account.ask(what, said)) || { status: 0 };
+  } catch {
+    return { status: 0 };
   }
+}
 
+/** A random number that stands for this computer, and says nothing about it. */
+function computer() {
+  const KEY = 'kirukals.computer';
+  if (!localStorage.getItem(KEY)) localStorage.setItem(KEY, crypto.randomUUID());
+  return localStorage.getItem(KEY);
+}
+
+const REFUSED = 'That email and password did not match. Only an email registered on kirukals.in can sign in.';
+const matches = async (user, password) => Boolean(user?.hash) && equal(await derive(password, user.salt), user.hash);
+const withPassword = async (user, password) => {
   const salt = randomHex();
-  if (existing) {
-    const claimed = { ...existing, name: cleanName, provider: 'password', salt, hash: await derive(password, salt) };
-    writeUsers(users.map((u) => (u.id === existing.id ? claimed : u)));
-    return startSession(claimed, true);
+  return { ...user, salt, hash: await derive(password, salt) };
+};
+
+export async function signIn({ email, password, oldPassword = '', remember = true }) {
+  const cleanEmail = normalizeEmail(email);
+  const said = await ask('sign-in', { email: cleanEmail, key: await secret(cleanEmail, password), computer: computer() });
+  const users = ensureAdmin(readUsers());
+  const mine = users.find((u) => u.email === cleanEmail);
+
+  if (said.status === 401 || said.status === 400) throw new Error(REFUSED);
+  if (said.status !== 200) {
+    // No answer. Somebody who has been let in here before can go on writing.
+    if (mine?.registered) {
+      if (await matches(mine, password)) return startSession(mine, remember);
+      throw new Error(REFUSED);
+    }
+    throw new Error(said.status === 429
+      ? 'Too many tries. Wait a minute, then try again.'
+      : 'Kirukals could not reach kirukals.in. Connect to the internet to sign in here for the first time. After that it works without it.');
   }
 
-  const user = {
+  const same = await matches(mine, password);
+  // Scripts from before registering moved to the website. Emails there are not
+  // checked, so whoever registered this one still has to show it is theirs.
+  if (mine?.hash && !mine.registered && !same && !(await matches(mine, oldPassword))) {
+    throw Object.assign(new Error(oldPassword
+      ? 'That is not the password this computer had for this email.'
+      : 'This computer already has scripts for this email. Enter the password you used here before, once, to open them.'), { code: 'old-password' });
+  }
+
+  let user = mine || {
     id: strandedUid(cleanEmail, users) || `u_${randomHex(8)}`,
-    name: cleanName,
     email: cleanEmail,
     // Whoever sets up the device administers it.
     role: users.length === 0 ? 'admin' : 'member',
-    salt,
-    hash: await derive(password, salt),
     createdAt: Date.now(),
   };
-  writeUsers([...users, user]);
-  adoptGuestLibrary(user.id);
-  return startSession(user, true);
-}
-
-export async function signIn({ email, password, remember = true }) {
-  const cleanEmail = normalizeEmail(email);
-  const user = ensureAdmin(readUsers()).find((u) => u.email === cleanEmail);
-
-  // Derive regardless of whether the account exists, so the response time does
-  // not reveal which emails are registered.
-  const attempt = await derive(password, user?.salt || 'no-such-user');
-  if (!user || !user.hash || !equal(attempt, user.hash)) {
-    if (user ? !user.hash : strandedUid(cleanEmail, readUsers())) throw new Error(NEEDS_PASSWORD);
-    throw new Error('That email and password combination did not match.');
-  }
+  user = { ...user, name: said.name || user.name || cleanEmail, provider: 'password', registered: true };
+  if (!same) user = await withPassword(user, password);
+  writeUsers(mine ? users.map((u) => (u.id === user.id ? user : u)) : [...users, user]);
+  if (!mine) adoptGuestLibrary(user.id);
   return startSession(user, remember);
 }
 
@@ -196,25 +210,25 @@ function startSession(user, remember) {
 }
 
 /**
- * Change the password of the account signed in on this device.
+ * Change the password, on kirukals.in and here.
  *
  * The old one is checked first. Without that, anyone who found an unlocked
- * machine could lock the owner out of their own drafts — and a local account
- * has no email to recover through.
+ * machine could lock the owner out of their own drafts.
  */
 export async function changePassword({ uid, currentPassword, newPassword }) {
-  const users = readUsers();
-  const user = users.find((u) => u.id === uid);
+  const user = readUsers().find((u) => u.id === uid);
   if (!user) throw new Error('That account is no longer on this device.');
-  if (!user.salt) throw new Error(NEEDS_PASSWORD);
   if (String(newPassword).length < 8) throw new Error('Use at least 8 characters for your password.');
+  if (!(await matches(user, currentPassword))) throw new Error('That is not the current password.');
 
-  const attempt = await derive(currentPassword, user.salt);
-  if (!equal(attempt, user.hash)) throw new Error('That is not the current password.');
+  const [key, newKey] = await Promise.all([secret(user.email, currentPassword), secret(user.email, newPassword)]);
+  const { status } = await ask('password', { email: user.email, key, newKey });
+  if (status === 401) throw new Error('Your password was changed somewhere else. Sign out, and sign in with the new one.');
+  if (status === 429) throw new Error('Too many tries. Wait a minute, then try again.');
+  if (status !== 204) throw new Error('Kirukals could not reach kirukals.in. Connect to the internet to change your password.');
 
-  const salt = randomHex();
-  const hash = await derive(newPassword, salt);
-  writeUsers(users.map((u) => (u.id === uid ? { ...u, salt, hash } : u)));
+  const changed = await withPassword(user, newPassword);
+  writeUsers(readUsers().map((u) => (u.id === uid ? changed : u)));
   return true;
 }
 

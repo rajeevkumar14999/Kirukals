@@ -20,6 +20,9 @@ contextBridge.exposeInMainWorld('kirukals', {
     pdf: (html, paper) => ipcRenderer.invoke('export:pdf', { html, paper }),
   },
 
+  /** Whether somebody may sign in. See account.cjs. */
+  account: { ask: (what, said) => ipcRenderer.invoke('account:ask', what, said) },
+
   update: {
     check: () => ipcRenderer.invoke('update:check'),
     download: () => ipcRenderer.invoke('update:download'),

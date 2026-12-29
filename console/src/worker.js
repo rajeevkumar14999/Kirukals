@@ -1,7 +1,7 @@
 /**
  * Two doors into one small service:
  *
- *   api.kirukals.in      where the app says somebody registered (intake.js)
+ *   api.kirukals.in      registering on the website, signing in to the app (accounts.js)
  *   console.kirukals.in  the dashboard, for its owner alone (door.js)
  *
  * On this computer both are on localhost, which only the local settings (LOCAL)
@@ -9,7 +9,7 @@
  */
 import { owner, ready, signIn, signOut } from './door.js';
 import { countDownloads, csv, people, remove, summary } from './figures.js';
-import { intake, read } from './intake.js';
+import { accounts, isKey, read, setKey } from './accounts.js';
 
 const SAFE = {
   'Content-Security-Policy': "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; require-trusted-types-for 'script'; trusted-types 'none'",
@@ -58,7 +58,13 @@ async function dashboard(request, env, url, who) {
     if (!ours(request, url)) return no(403, 'Not allowed');
     const said = await read(request);
     if (typeof said?.email !== 'string') return no(400, 'No email');
-    return Response.json({ removed: (await remove(env, said.email)).meta.changes });
+    return Response.json({ removed: await remove(env, said.email) });
+  }
+  if (url.pathname === '/api/password') {
+    if (!ours(request, url)) return no(403, 'Not allowed');
+    const said = await read(request);
+    if (typeof said?.email !== 'string' || !isKey(said.key)) return no(400, 'No email or password');
+    return Response.json({ changed: await setKey(env, said.email, said.key) });
   }
   if (url.pathname === '/api/sign-out') {
     if (!ours(request, url)) return no(403, 'Not allowed');
@@ -71,9 +77,9 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     const local = env.LOCAL === '1' && ['localhost', '127.0.0.1'].includes(url.hostname);
-    if (url.hostname === 'api.kirukals.in' || (local && url.pathname.startsWith('/v1/'))) return guarded(await intake(request, env));
-    if (url.hostname !== 'console.kirukals.in' && !local) return guarded(new Response('Not found', { status: 404 }));
+    if (!['api.kirukals.in', 'console.kirukals.in'].includes(url.hostname) && !local) return guarded(new Response('Not found', { status: 404 }));
     try {
+      if (url.hostname === 'api.kirukals.in' || (local && url.pathname.startsWith('/v1/'))) return guarded(await accounts(request, env, local));
       const who = url.pathname === '/api/sign-in' ? null : await owner(request, env);
       return guarded(who ? await dashboard(request, env, url, who) : await doorstep(request, env, url));
     } catch (e) {

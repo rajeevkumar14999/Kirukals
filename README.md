@@ -64,24 +64,19 @@ better fit here given how small the app is. Ask and I will add it.
 
 ## Accounts
 
-The sign-in and sign-up pages are the entry point: a lit stage on the left that
+The sign-in page is the entry point: a lit stage on the left that
 types out a sample scene, and the form set on a three-hole-punched script page
 on the right.
 
-Accounts are local to the browser. Passwords are never stored — `src/auth/session.js`
-keeps a PBKDF2-SHA256 hash (200,000 iterations) with a random per-user salt,
-compares it in constant time, and derives a hash even for unknown emails so the
-response time does not reveal which addresses are registered. Sign-in failures
-are deliberately vague for the same reason.
+People register on kirukals.in before downloading, and only an email registered
+there can sign in. The first time on a computer needs the internet; after that
+`src/auth/session.js` keeps a PBKDF2-SHA256 hash (200,000 iterations, random
+salt) so they can sign in without it. The password itself is never sent. See
+`console/README.md` for the service that answers, and run `npm run console` to
+have one here while developing.
 
-- **Keep me signed in** stores the session in `localStorage`; otherwise it lives
-  in `sessionStorage` and ends with the tab.
-- **Continue as a guest** skips the form entirely. Guest drafts are deleted on
-  sign out, which the page says up front.
-- An account that used to sign in online (Google, or the old server) and has no
-  password here can be claimed by creating an account with the same email. It
-  opens the same library. Anyone using this browser profile could do that, which
-  is no weaker than the storage itself, but worth knowing on a shared machine.
+- Scripts from before this are opened by registering the same email. If the new
+  password is not the one used on that computer, the old one is asked for once.
 - Each account gets its own script library (`kirukals.index.<uid>`), and any
   scripts written before accounts existed are merged into the first library that
   opens.

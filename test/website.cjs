@@ -47,14 +47,14 @@ app.whenReady().then(async () => {
   };
 
   const links = new Set();
-  for (const page of ['/', '/download/', '/404.html']) {
+  for (const page of ['/', '/download/', '/account/', '/privacy/', '/404.html']) {
     await go(page);
     for (const l of await run(`return [...document.querySelectorAll('a[href], link[href], script[src], img[src]')].map((a) => a.href || a.src);`)) links.add(l.replace(/^https:\/\/kirukals\.in/, AT));
     eq(await run(`return [...document.images].filter((i) => i.loading !== 'lazy' && !i.naturalWidth).length;`), 0, `${page} shows its pictures`);
     eq(await run(`return [...document.querySelectorAll('a[href*="#"]')].map((a) => new URL(a.href)).filter((u) => u.pathname === location.pathname && u.hash && !document.querySelector(u.hash)).map(String);`), [], `${page} jumps to places that exist`);
   }
   const dead = [];
-  for (const l of links) if (!l.startsWith(AT) || !(await fetch(l, { method: 'HEAD' })).ok) dead.push(l);
+  for (const l of links) if (!/^mailto:/.test(l) && (!l.startsWith(AT) || !(await fetch(l, { method: 'HEAD' })).ok)) dead.push(l);
   eq(dead, [], `all ${links.size} links lead somewhere on the site`);
   eq((await fetch(`${AT}/nothing-here`)).status, 404, 'and a wrong address says so');
 
@@ -78,7 +78,29 @@ app.whenReady().then(async () => {
   errors.length = before; // those were on purpose
 
   await go('/download/');
-  const said = await run(`return [document.getElementById('get').href, document.querySelector('.hash').textContent];`);
+  const said = await run(`return [null, document.querySelector('.hash').textContent, [...document.querySelectorAll('main a')].filter((a) => /downloads/.test(a.href)).length, document.querySelector('.get .btn').pathname];`);
+  eq(said.slice(2), [0, '/account/'], 'the download asks people to register first');
+
+  // Registering, with a stand-in for api.kirukals.in.
+  await go('/account/');
+  await shoot('account');
+  const form = (answers) => `const sent = window.sent = []; const answers = ${JSON.stringify(answers)};
+    window.fetch = async (url, o) => { sent.push([new URL(url).pathname, JSON.parse(o.body)]); const s = answers.shift(); if (!s) throw new Error('offline'); return new Response(s < 300 && s !== 204 ? JSON.stringify({ name: 'Asha <b>' }) : null, { status: s }); };
+    const put = (id, v) => { document.getElementById(id).value = v; };
+    const press = async () => { const n = sent.length; document.getElementById('go').click(); for (let i = 0; i < 80 && (sent.length === n || document.getElementById('go').disabled); i += 1) await wait(50); return document.getElementById('wrong').textContent; };
+    const seen = (id) => document.getElementById(id).checkVisibility();`;
+  eq(await run(`${form([])} put('name', 'Asha'); put('email', 'nope'); put('password', 'long enough'); document.getElementById('go').click(); await wait(100); put('email', 'a@example.com'); put('password', ''); document.getElementById('go').click(); await wait(100); return [sent.length, seen('get')];`), [0, false], 'a wrong email or no password is not sent, and there is no download yet');
+  eq(await run(`${form([409, 0])} put('name', 'Asha'); put('email', ' Asha@Example.com'); put('password', 'correct horse');
+    const said = [await press(), await press()]; return [...said, seen('get'), Object.keys(sent[0][1]).sort(), sent[0][0], sent[0][1].email, /^[0-9a-f]{64}$/.test(sent[0][1].key), JSON.stringify(sent).includes('horse')];`),
+  ['That email is already registered. Log in instead.', 'Kirukals could not be reached. Check the internet and try again.', false, ['agreedTo', 'email', 'key', 'name'], '/v1/register', 'asha@example.com', true, false], 'somebody already registered is told so, and the password itself is never sent');
+  eq(await run(`${form([401, 200])} document.getElementById('swap').click(); const name = seen('name'); put('password', 'correct horse'); const no = await press(); await press(); return [name, no, seen('get'), seen('account'), document.getElementById('hello').textContent, sent.map((s) => s[0])];`),
+    [false, 'That email and password do not match.', true, false, 'Welcome, Asha <b>', ['/v1/sign-in', '/v1/sign-in']], 'logging in with the right password shows the download');
+  await shoot('ready');
+  said[0] = await run(`return document.getElementById('get').href;`);
+  eq(await run(`const n = window.sent.length, get = document.getElementById('get'); get.addEventListener('click', (e) => e.preventDefault()); get.click(); await wait(100); return window.sent.slice(n).map((s) => [s[0], Object.keys(s[1])]);`), [['/v1/downloaded', ['email', 'key']]], 'and pressing it is noted');
+  await go('/account/#forgot');
+  eq(await run(`return [document.getElementById('forgot').open, document.getElementById('title').textContent];`), [true, 'Log in to download'], 'the app can lead to help with a forgotten password');
+  await go('/download/');
   const file = Buffer.from(await (await fetch(said[0])).arrayBuffer());
   eq(createHash('sha256').update(file).digest('hex').toUpperCase(), said[1], 'the download is the file whose hash is shown');
   const feed = await (await fetch(`${AT}/downloads/latest.yml`)).text();
@@ -92,10 +114,10 @@ app.whenReady().then(async () => {
 
   for (const width of [360, 768]) {
     win.setContentSize(width, 780);
-    for (const page of ['/', '/download/']) {
+    for (const page of ['/', '/download/', '/account/', '/privacy/']) {
       await go(page);
       eq(await run('return document.documentElement.scrollWidth - innerWidth <= 0 || [document.documentElement.scrollWidth, innerWidth];'), true, `${page} fits ${width} across`);
-      if (width === 360) await shoot(page === '/' ? 'phone' : 'phoneget');
+      if (width === 360) await shoot({ '/': 'phone', '/download/': 'phoneget', '/account/': 'phoneaccount', '/privacy/': 'phoneprivacy' }[page]);
     }
   }
 
