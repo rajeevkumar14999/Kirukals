@@ -234,6 +234,11 @@ function createWindow() {
   }
   win.on('close', () => saveState(win));
 
+  // Chromium keeps what was just written in memory for a while. A power cut
+  // would take it, so it is put on the disk every few seconds.
+  const flush = setInterval(() => { if (!win.isDestroyed()) win.webContents.session.flushStorageData(); }, 4000);
+  win.on('closed', () => clearInterval(flush));
+
   // Links to maps, fonts and the like open in the real browser, not in here.
   win.webContents.setWindowOpenHandler(({ url }) => {
     if (url.startsWith('http://') || url.startsWith('https://')) {

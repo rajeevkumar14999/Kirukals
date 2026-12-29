@@ -9,9 +9,9 @@
  * facts below. Nothing else needs touching.
  */
 export const DESKTOP = {
-  version: '1.10.9',
-  file: 'Kirukals-Setup-1.10.9.exe',
-  bytes: 100334560,
+  version: '1.10.10',
+  file: 'Kirukals-Setup-1.10.10.exe',
+  bytes: 114112996,
   built: '2026-08-02',
   platform: 'Windows 10 and 11 · 64-bit',
 };
