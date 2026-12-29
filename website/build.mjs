@@ -30,6 +30,7 @@ import { PATHS } from '../src/iconPaths.js';
 import { card } from './cards.mjs';
 import { live } from './live.mjs';
 import { doodle, drafts, hero, wobble } from './doodles.mjs';
+import { LIVE } from './security.mjs';
 import { FAQ, GROUPS, TOOLS } from './tools.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -123,7 +124,7 @@ if (CLOUDFLARE) {
   fs.rmSync(path.join(OUT, '.htaccess'));
   fs.writeFileSync(path.join(OUT, '_redirects'), '/app/* /download/ 302\n' + big.map((name) => `/downloads/${name} ${released(name)} 302\n`).join(''));
   fs.writeFileSync(path.join(OUT, '_headers'), `/*
-  X-Content-Type-Options: nosniff
+${Object.entries(LIVE).map((h) => `  ${h.join(': ')}`).join('\n')}
 /downloads/latest.yml
   Cache-Control: no-cache
 /fonts/*
@@ -134,7 +135,13 @@ if (CLOUDFLARE) {
   for (const name of fs.readdirSync(OUT, { recursive: true })) {
     if (fs.statSync(path.join(OUT, name)).size > 25 * 1048576) fail(`${name} is over Cloudflare's 25 MB.`);
   }
-} else big.forEach(keep);
+} else {
+  big.forEach(keep);
+  const at = path.join(OUT, '.htaccess');
+  const rules = Object.entries(LIVE).map(([name, value]) => `  Header always set ${name} "${value}"`).join('\n');
+  fs.writeFileSync(at, fs.readFileSync(at, 'utf8').replace(/^ *# \(security\.mjs\)$/m, () => rules));
+  if (!fs.readFileSync(at, 'utf8').includes(rules)) fail('website/static/.htaccess has lost its # (security.mjs) line.');
+}
 
 console.log(`\n  ${FOLDER}/ is ready: Kirukals ${version}, ${values.size}.`);
 console.log(CLOUDFLARE

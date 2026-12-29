@@ -58,6 +58,25 @@ app.whenReady().then(async () => {
   eq(dead, [], `all ${links.size} links lead somewhere on the site`);
   eq((await fetch(`${AT}/nothing-here`)).status, 404, 'and a wrong address says so');
 
+  // What a visitor's browser is told to refuse, and that it does.
+  const { LIVE, LOCAL } = await import('../website/security.mjs');
+  for (const page of ['/', '/download/', '/404.html', '/nothing-here', '/site.js', '/downloads/latest.yml']) {
+    const { headers } = await fetch(AT + page);
+    eq(Object.keys(LOCAL).filter((h) => headers.get(h) !== LOCAL[h]), [], `${page} is sent with every protection`);
+  }
+  const apache = fs.readFileSync(path.join(__dirname, '..', 'dist-site', '.htaccess'), 'utf8');
+  eq(Object.entries(LIVE).filter(([h, v]) => !apache.includes(`Header always set ${h} "${v}"`)), [], 'and .htaccess has them for another host');
+  await go('/');
+  const before = errors.length;
+  eq(await run(`const refused = new Set(); document.addEventListener('securitypolicyviolation', (e) => refused.add(e.effectiveDirective));
+    const attempt = (what, go) => { try { go(); } catch { refused.add(what); } };
+    attempt('inline code', () => { const p = document.createElement('p'); p.setAttribute('onclick', 'window.broken = 1'); p.click(); });
+    attempt('foreign script', () => { document.createElement('script').src = 'https://example.invalid/x.js'; });
+    attempt('raw html', () => document.body.insertAdjacentHTML('beforeend', '<b>x</b>'));
+    new Image().src = 'https://example.invalid/x.png';
+    await fetch('/site.css').catch(() => {}); await wait(300); return [[...refused].sort(), window.broken === undefined];`), [['connect-src', 'foreign script', 'img-src', 'inline code', 'raw html', 'require-trusted-types-for'], true], 'the browser refuses code, pictures and requests that are not the site’s own');
+  errors.length = before; // those were on purpose
+
   await go('/download/');
   const said = await run(`return [document.getElementById('get').href, document.querySelector('.hash').textContent];`);
   const file = Buffer.from(await (await fetch(said[0])).arrayBuffer());
