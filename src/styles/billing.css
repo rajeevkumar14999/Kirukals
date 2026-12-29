@@ -162,16 +162,12 @@
   font-weight: 700;
 }
 
-/* Guests see the countdown but have nothing to click — they cannot subscribe. */
 /* A read-out, not a control: the membership itself is managed in the profile. */
 .plan-chip--static { cursor: default; }
 .plan-chip--static:hover { border-color: var(--line); }
 .plan-chip--static.plan-chip--pro:hover { border-color: var(--accent); }
 .plan-chip--static.plan-chip--pending:hover { border-color: #fab219; }
 
-.plan-chip--guest { cursor: default; }
-.plan-chip--guest:hover { border-color: var(--line); color: var(--text-dim); }
-.plan-chip--guest.plan-chip--urgent:hover { border-color: var(--danger); color: var(--danger); }
 
 /* Waiting for the admin: a quiet pulse, not a progress bar — there is no
    progress to report, only a decision that has not been made yet. */

@@ -240,3 +240,50 @@ export function shortenCandidates(elements, { minLines = 3 } = {}) {
     .filter((c) => c.lines >= minLines && (c.type === 'action' || c.type === 'dialogue'))
     .sort((a, b) => b.lines - a.lines);
 }
+
+/* ------------------------------------------------------------------ *
+   Scenes as blocks
+ * ------------------------------------------------------------------ */
+
+/**
+ * The script cut into scenes.
+ *
+ * A scene is its heading and everything under it until the next heading.
+ * Anything before the first heading — a title card, a stray note — is a
+ * block too, with no heading of its own, so that nothing is lost by
+ * rearranging the ones that have them.
+ */
+export function sceneBlocks(elements) {
+  const blocks = [];
+  for (const el of elements) {
+    if (el.type === 'scene_heading' || !blocks.length) {
+      blocks.push({ id: el.type === 'scene_heading' ? el.id : null, els: [] });
+    }
+    blocks[blocks.length - 1].els.push(el);
+  }
+  return blocks;
+}
+
+/**
+ * Put one scene in front of another — what dragging a scene does.
+ *
+ * `beforeId` of null drops it at the end. Moving a scene onto itself, or
+ * onto the place it already sits, returns the original array unchanged, so
+ * a drag that goes nowhere is not an edit and does not land in undo.
+ */
+export function moveSceneBefore(elements, sceneId, beforeId) {
+  const blocks = sceneBlocks(elements);
+  const from = blocks.findIndex((b) => b.id === sceneId);
+  if (from === -1) return elements;
+
+  const rest = blocks.filter((_, i) => i !== from);
+  const to = beforeId === null ? rest.length : rest.findIndex((b) => b.id === beforeId);
+  if (beforeId === sceneId || to === -1) return elements;
+
+  // Already there: the block before this one is the one it would land in front of.
+  if (blocks[from + 1]?.id === beforeId && from === to) return elements;
+
+  rest.splice(to, 0, blocks[from]);
+  const out = rest.flatMap((b) => b.els);
+  return out.length === elements.length && out.every((el, i) => el === elements[i]) ? elements : out;
+}

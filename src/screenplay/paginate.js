@@ -64,7 +64,31 @@ export const countLines = (el, inDual = false) => {
  */
 const NEVER_LAST = new Set(['character', 'parenthetical', 'scene_heading', 'shot']);
 
-export function paginate(elements) {
+/**
+ * Lock the page breaks where they currently fall.
+ *
+ * Once a script is out to a crew, a page number is an address: a call sheet,
+ * a schedule and a stack of sides all point at page 42, and 42 has to stay
+ * where it is however much the writer rewrites. Locking records which page
+ * every line is on; after that, pages are numbered from the record rather
+ * than from the top, and anything written afterwards is charged to the page
+ * it was written into. When that page runs over, the overflow becomes 42A,
+ * 42B — the A-pages, which exist for exactly this reason.
+ */
+export function lockPages(elements) {
+  const { pageOf } = paginate(elements);
+  return { at: Date.now(), pageOf: { ...pageOf } };
+}
+
+/**
+ * Lay elements out onto pages.
+ *
+ * Returns { pages, pageOf, pageCount, labels } where `labels[i]` is what the
+ * page at index i is called — the number, or a number and a letter once the
+ * breaks are locked.
+ */
+export function paginate(elements, lock = null) {
+  if (lock?.pageOf) return paginateLocked(elements, lock);
   const pages = [];
   let current = []; // the elements on the page being filled
   let used = 0;
@@ -128,11 +152,66 @@ export function paginate(elements) {
   // settled until everything that could pull it forward has been placed.
   const pageOf = {};
   pages.forEach((ids, i) => ids.forEach((id) => { pageOf[id] = i + 1; }));
-  return { pages, pageOf, pageCount: pages.length };
+  return { pages, pageOf, pageCount: pages.length, labels: pages.map((_, i) => String(i + 1)) };
 }
 
-export function computeStats(elements) {
-  const { pageCount, pageOf, pages } = paginate(elements);
+const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+const suffix = (n) => {
+  // 1 -> A, 26 -> Z, 27 -> AA: enough letters for any rewrite anyone sane
+  // would put on one locked page, and no crash for the others.
+  let out = '';
+  let i = n;
+  while (i > 0) {
+    out = LETTERS[(i - 1) % 26] + out;
+    i = Math.floor((i - 1) / 26);
+  }
+  return out;
+};
+
+/**
+ * Pagination against a locked record.
+ *
+ * Every line belongs to the page it belonged to when the lock was taken;
+ * a line written since belongs to the page of the line above it. Those
+ * groups are then laid out one at a time, so a group that has grown spills
+ * onto A-pages of its own instead of pushing the whole script down.
+ */
+function paginateLocked(elements, lock) {
+  const groups = [];
+  let anchor = null;
+
+  for (const el of elements) {
+    const owns = lock.pageOf[el.id];
+    // A line written since the lock joins the page above it. One written
+    // above everything joins the first page there is.
+    if (owns !== undefined && owns !== anchor) {
+      anchor = owns;
+      groups.push({ anchor, els: [] });
+    } else if (!groups.length) {
+      anchor = owns ?? 1;
+      groups.push({ anchor, els: [] });
+    }
+    groups[groups.length - 1].els.push(el);
+  }
+  if (!groups.length) groups.push({ anchor: 1, els: [] });
+
+  const pages = [];
+  const labels = [];
+  for (const group of groups) {
+    const laid = paginate(group.els).pages;
+    laid.forEach((ids, i) => {
+      pages.push(ids);
+      labels.push(i === 0 ? String(group.anchor) : `${group.anchor}${suffix(i)}`);
+    });
+  }
+
+  const pageOf = {};
+  pages.forEach((ids, i) => ids.forEach((id) => { pageOf[id] = i + 1; }));
+  return { pages, pageOf, pageCount: pages.length, labels };
+}
+
+export function computeStats(elements, lock = null) {
+  const { pageCount, pageOf, pages, labels } = paginate(elements, lock);
   const scenes = [];
   const characters = new Map();
   let words = 0;
@@ -143,7 +222,12 @@ export function computeStats(elements) {
     if (text) words += text.split(/\s+/).length;
 
     if (el.type === 'scene_heading') {
-      scenes.push({ id: el.id, text: text || '(untitled scene)', page: pageOf[el.id] });
+      scenes.push({
+        id: el.id,
+        text: text || '(untitled scene)',
+        page: pageOf[el.id],
+        label: labels[pageOf[el.id] - 1],
+      });
       lastCharacter = null;
     }
     if (el.type === 'character') {
@@ -168,6 +252,9 @@ export function computeStats(elements) {
   return {
     pageCount,
     pageOf,
+    // What each page is called, which is not its position once the breaks
+    // are locked and the A-pages have appeared.
+    labels,
     // Element ids grouped per page, so the editor can render real sheets.
     pages,
     scenes,

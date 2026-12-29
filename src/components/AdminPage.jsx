@@ -14,7 +14,6 @@ import {
   verifyPayment,
 } from '../billing/subscription';
 import { formatInr, isValidVpa } from '../billing/upi';
-import { clientId as googleClientId, isConfigured as googleConfigured, setClientId as setGoogleClientId } from '../auth/google';
 import '../styles/billing.css';
 import '../styles/admin.css';
 
@@ -51,8 +50,6 @@ export default function AdminPage({ session, onExit }) {
   const [sort, setSort] = useState('hours');
   const [merchant, setMerchant] = useState(loadMerchant);
   const [merchantSaved, setMerchantSaved] = useState(false);
-  const [googleId, setGoogleId] = useState(googleClientId);
-  const [googleSaved, setGoogleSaved] = useState(false);
 
   // eslint-disable-next-line react-hooks/exhaustive-deps -- `tick` re-reads localStorage
   const payments = useMemo(() => listPayments(), [tick]);
@@ -266,35 +263,6 @@ export default function AdminPage({ session, onExit }) {
         )}
       </section>
 
-      <section className="panel">
-        <header className="panel__head"><h2>Google sign-in</h2></header>
-        <div className="pay-setup">
-          <label>
-            <span>OAuth client ID</span>
-            <input
-              value={googleId}
-              placeholder="1234567890-abc123.apps.googleusercontent.com"
-              onChange={(e) => setGoogleId(e.target.value)}
-            />
-          </label>
-          <button
-            className="btn btn--primary"
-            onClick={() => {
-              setGoogleClientId(googleId);
-              setGoogleSaved(true);
-              setTimeout(() => setGoogleSaved(false), 1800);
-            }}
-          >
-            Save
-          </button>
-          {googleSaved && <span className="saved">Saved — reload to see the button</span>}
-        </div>
-        <p className="admin__note" style={{ marginTop: 0 }}>
-          {googleConfigured()
-            ? 'The “Continue with Google” button is live on the sign-in page. Tokens are verified against Google’s published keys before an account is created.'
-            : 'Create an OAuth client (type: Web application) in the Google Cloud console, add this app’s address as an authorised JavaScript origin, and paste the client ID here. The client ID is public — it is not a secret.'}
-        </p>
-      </section>
 
       <section className="panel">
         <header className="panel__head">

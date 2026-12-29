@@ -1,0 +1,17 @@
+# For Hostinger and any other Apache or LiteSpeed host.
+ErrorDocument 404 /404.html
+Options -Indexes
+RedirectMatch 302 ^/app(/.*)?$ /download/
+AddType text/yaml .yml
+AddType font/woff2 .woff2
+
+<IfModule mod_headers.c>
+  # (security.mjs)
+  # The app's updater reads latest.yml, which must never be an old copy.
+  <FilesMatch "(\.html|\.yml)$">
+    Header set Cache-Control "no-cache"
+  </FilesMatch>
+  <FilesMatch "\.(woff2|jpg|png)$">
+    Header set Cache-Control "public, max-age=604800"
+  </FilesMatch>
+</IfModule>

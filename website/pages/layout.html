@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{title}}</title>
+  <meta name="description" content="{{description}}">
+  <link rel="canonical" href="{{site}}{{path}}">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="{{title}}">
+  <meta property="og:description" content="{{description}}">
+  <meta property="og:url" content="{{site}}{{path}}">
+  <meta property="og:image" content="{{site}}/img/editor.jpg">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="theme-color" content="#ffffff">
+  <link rel="icon" href="/img/icon-192.png">
+  <link rel="preload" href="/fonts/Figtree.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/site.css?{{stamp}}">
+  <script src="/site.js?{{stamp}}" defer></script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to the page</a>
+  <header class="top">
+    <div class="wrap top__row">
+      <a class="brand" href="/"><img src="/img/icon-192.png" alt="" width="32" height="32">Kirukals</a>
+      <nav class="top__nav" aria-label="Main">
+        <details class="menu">
+          <summary><span class="menu__word">Tools</span><span class="menu__bars"><span class="sr">Menu</span></span></summary>
+          <div class="menu__panel">
+            <div class="wrap menu__cols">
+{{menu}}
+            </div>
+            <div class="wrap menu__pages">
+              <a data-page href="/download/">Getting started</a>
+              <a href="/#privacy">Your scripts</a>
+              <a href="/#questions">Questions</a>
+            </div>
+          </div>
+        </details>
+        <a class="top__link" data-page href="/download/">Getting started</a>
+        <a class="top__link" href="/#privacy">Your scripts</a>
+        <a class="top__link" href="/#questions">Questions</a>
+      </nav>
+      <div class="top__do">
+        <a class="btn btn--ink" href="/download/"><svg viewBox="0 0 16 16" aria-hidden="true"><path class="drop" d="M8 2v8M4.5 7 8 10.5 11.5 7"/><path d="M2.5 13.5h11"/></svg>Download</a>
+      </div>
+    </div>
+  </header>
+  <main id="main">
+{{body}}
+  </main>
+  <footer class="foot">
+    <div class="wrap foot__row">
+      <a class="brand" href="/"><img src="/img/icon-192.png" alt="" width="28" height="28">Kirukals</a>
+      <nav aria-label="Footer">
+        <a href="/#tools">Tools</a>
+        <a href="/download/">Download for Windows</a>
+        <a href="/#privacy">Your scripts</a>
+        <a href="/privacy/">Privacy</a>
+        <a href="/#questions">Questions</a>
+      </nav>
+      <p>© {{year}} Kirukals. <i lang="ta-Latn">Kirukal</i> is Tamil for a scribble.</p>
+    </div>
+  </footer>
+</body>
+</html>

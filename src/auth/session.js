@@ -1,18 +1,23 @@
 /**
- * Local account store.
+ * The account store.
  *
- * Two kinds of account live here: accounts belonging to this device, made when
- * no server is configured, and copies of server accounts, kept so that a
- * writer with no connection can still get into their own work. Both are held
- * the same way.
+ * Somebody registers on kirukals.in before downloading, and only an email that
+ * is registered there can sign in here. The answer is remembered, so that
+ * after the first time they can write without the internet. What they write
+ * stays on their own machine: only their email, something made from the
+ * password (never the password), a random number for this computer and the
+ * version are sent. See electron/account.cjs.
  *
  * Passwords are never stored — what is kept is a PBKDF2-SHA256 hash (200k
  * iterations) with a per-user random salt, so a glance at localStorage does
- * not hand over anyone's password. That is the right hygiene for a local-first
- * app, but it is not a substitute for server-side auth: anything in
- * localStorage is readable by any script running on this origin. When the
- * server can be reached, it is the one that decides.
+ * not hand over anyone's password. Be honest about what that is worth:
+ * anything in localStorage is readable by any script running on this origin,
+ * so this is sensible hygiene for a local app rather than a defence against
+ * somebody who already has the machine.
  */
+
+import { secret } from '../../console/public/secret.js';
+import { adoptGuestLibrary, scriptCountFor } from '../screenplay/storage.js';
 
 const USERS_KEY = 'kirukals.users';
 const SESSION_KEY = 'kirukals.session';
@@ -76,44 +81,6 @@ export function passwordStrength(password) {
 export const accountsExist = () => readUsers().length > 0;
 
 /**
- * Sign in with a verified Google profile.
- *
- * Matched on Google's stable subject id first, then on the email — so someone
- * who signed up with a password can add Google to the same account rather than
- * ending up with two. There is no password to store either way.
- */
-export function signInWithGoogle(profile) {
-  const users = ensureAdmin(readUsers());
-  const email = normalizeEmail(profile.email);
-  const existing = users.find((u) => u.googleSub === profile.sub || (email && u.email === email));
-
-  if (existing) {
-    const merged = {
-      ...existing,
-      googleSub: profile.sub,
-      name: existing.name || profile.name,
-      picture: profile.picture || existing.picture || '',
-    };
-    writeUsers(users.map((u) => (u.id === existing.id ? merged : u)));
-    return startSession(merged, true);
-  }
-
-  const user = {
-    id: `u_${randomHex(8)}`,
-    name: profile.name,
-    email,
-    role: users.length === 0 ? 'admin' : 'member',
-    provider: 'google',
-    googleSub: profile.sub,
-    picture: profile.picture || '',
-    // No salt or hash: this account has no password to verify.
-    createdAt: Date.now(),
-  };
-  writeUsers([...users, user]);
-  return startSession(user, true);
-}
-
-/**
  * The first account created on a device owns it. Accounts made before roles
  * existed have none, so the earliest one is promoted on first read.
  */
@@ -138,48 +105,91 @@ export function listUsers() {
   }));
 }
 
-export async function signUp({ name, email, password }) {
+/**
+ * The library left behind by an account that used to live on the server.
+ *
+ * Those accounts filed their scripts here under the server's id. Somebody who
+ * signed in with Google never had a password on this device, so without this
+ * their scripts would still be on the disk with no way to open them. The
+ * activity log remembers which id belonged to which email; an id counts only
+ * if it has a library and no account already owns it.
+ */
+function strandedUid(email, users) {
+  let log = [];
+  try {
+    log = JSON.parse(localStorage.getItem('kirukals.activity')) || [];
+  } catch {
+    return null;
+  }
+  const owned = new Set(users.map((u) => u.id));
+  const match = log
+    .filter((r) => r?.uid && !r.guest && normalizeEmail(r.email) === email && !owned.has(r.uid))
+    .sort((a, b) => (b.startedAt || 0) - (a.startedAt || 0))
+    .find((r) => scriptCountFor(r.uid) > 0);
+  return match ? match.uid : null;
+}
+
+/** Ask kirukals.in. Status 0 means that nobody could be reached. */
+async function ask(what, said) {
+  try {
+    return (await window.kirukals.account.ask(what, said)) || { status: 0 };
+  } catch {
+    return { status: 0 };
+  }
+}
+
+/** A random number that stands for this computer, and says nothing about it. */
+function computer() {
+  const KEY = 'kirukals.computer';
+  if (!localStorage.getItem(KEY)) localStorage.setItem(KEY, crypto.randomUUID());
+  return localStorage.getItem(KEY);
+}
+
+const REFUSED = 'That email and password did not match. Only an email registered on kirukals.in can sign in.';
+const matches = async (user, password) => Boolean(user?.hash) && equal(await derive(password, user.salt), user.hash);
+const withPassword = async (user, password) => {
+  const salt = randomHex();
+  return { ...user, salt, hash: await derive(password, salt) };
+};
+
+export async function signIn({ email, password, oldPassword = '', remember = true }) {
   const cleanEmail = normalizeEmail(email);
-  const cleanName = String(name || '').trim();
+  const said = await ask('sign-in', { email: cleanEmail, key: await secret(cleanEmail, password), computer: computer() });
+  const users = ensureAdmin(readUsers());
+  const mine = users.find((u) => u.email === cleanEmail);
 
-  if (!cleanName) throw new Error('Tell us what to put on the title page.');
-  if (!emailLooksValid(cleanEmail)) throw new Error('That email address does not look right.');
-  if (String(password).length < 8) throw new Error('Use at least 8 characters for your password.');
-
-  const users = readUsers();
-  if (users.some((u) => u.email === cleanEmail)) {
-    throw new Error('An account already exists for that email. Try signing in.');
+  if (said.status === 401 || said.status === 400) throw new Error(REFUSED);
+  if (said.status !== 200) {
+    // No answer. Somebody who has been let in here before can go on writing.
+    if (mine?.registered) {
+      if (await matches(mine, password)) return startSession(mine, remember);
+      throw new Error(REFUSED);
+    }
+    throw new Error(said.status === 429
+      ? 'Too many tries. Wait a minute, then try again.'
+      : 'Kirukals could not reach kirukals.in. Connect to the internet to sign in here for the first time. After that it works without it.');
   }
 
-  const salt = randomHex();
-  const user = {
-    id: `u_${randomHex(8)}`,
-    name: cleanName,
+  const same = await matches(mine, password);
+  // Scripts from before registering moved to the website. Emails there are not
+  // checked, so whoever registered this one still has to show it is theirs.
+  if (mine?.hash && !mine.registered && !same && !(await matches(mine, oldPassword))) {
+    throw Object.assign(new Error(oldPassword
+      ? 'That is not the password this computer had for this email.'
+      : 'This computer already has scripts for this email. Enter the password you used here before, once, to open them.'), { code: 'old-password' });
+  }
+
+  let user = mine || {
+    id: strandedUid(cleanEmail, users) || `u_${randomHex(8)}`,
     email: cleanEmail,
     // Whoever sets up the device administers it.
     role: users.length === 0 ? 'admin' : 'member',
-    salt,
-    hash: await derive(password, salt),
     createdAt: Date.now(),
   };
-  writeUsers([...users, user]);
-  return startSession(user, true);
-}
-
-export async function signIn({ email, password, remember = true }) {
-  const cleanEmail = normalizeEmail(email);
-  const user = ensureAdmin(readUsers()).find((u) => u.email === cleanEmail);
-
-  // Derive regardless of whether the account exists, so the response time does
-  // not reveal which emails are registered.
-  const attempt = await derive(password, user?.salt || 'no-such-user');
-  if (!user || !user.hash || !equal(attempt, user.hash)) {
-    // An account created through Google has no password to check against.
-    if (user && !user.hash) {
-      throw new Error('That account uses Google sign-in — use the Google button above.');
-    }
-    throw new Error('That email and password combination did not match.');
-  }
+  user = { ...user, name: said.name || user.name || cleanEmail, provider: 'password', registered: true };
+  if (!same) user = await withPassword(user, password);
+  writeUsers(mine ? users.map((u) => (u.id === user.id ? user : u)) : [...users, user]);
+  if (!mine) adoptGuestLibrary(user.id);
   return startSession(user, remember);
 }
 
@@ -191,7 +201,6 @@ function startSession(user, remember) {
     role: user.role || 'member',
     provider: user.provider || 'password',
     picture: user.picture || '',
-    guest: false,
     startedAt: Date.now(),
   };
   const store = remember ? localStorage : sessionStorage;
@@ -201,116 +210,35 @@ function startSession(user, remember) {
 }
 
 /**
- * Change the password of the account signed in on this device.
+ * Change the password, on kirukals.in and here.
  *
  * The old one is checked first. Without that, anyone who found an unlocked
- * machine could lock the owner out of their own drafts — and a local account
- * has no email to recover through.
+ * machine could lock the owner out of their own drafts.
  */
 export async function changePassword({ uid, currentPassword, newPassword }) {
-  const users = readUsers();
-  const user = users.find((u) => u.id === uid);
+  const user = readUsers().find((u) => u.id === uid);
   if (!user) throw new Error('That account is no longer on this device.');
-  if (!user.salt) throw new Error('This account signs in with Google, so it has no password to change.');
   if (String(newPassword).length < 8) throw new Error('Use at least 8 characters for your password.');
+  if (!(await matches(user, currentPassword))) throw new Error('That is not the current password.');
 
-  const attempt = await derive(currentPassword, user.salt);
-  if (!equal(attempt, user.hash)) throw new Error('That is not the current password.');
+  const [key, newKey] = await Promise.all([secret(user.email, currentPassword), secret(user.email, newPassword)]);
+  const { status } = await ask('password', { email: user.email, key, newKey });
+  if (status === 401) throw new Error('Your password was changed somewhere else. Sign out, and sign in with the new one.');
+  if (status === 429) throw new Error('Too many tries. Wait a minute, then try again.');
+  if (status !== 204) throw new Error('Kirukals could not reach kirukals.in. Connect to the internet to change your password.');
 
-  const salt = randomHex();
-  const hash = await derive(newPassword, salt);
-  writeUsers(users.map((u) => (u.id === uid ? { ...u, salt, hash } : u)));
+  const changed = await withPassword(user, newPassword);
+  writeUsers(readUsers().map((u) => (u.id === uid ? changed : u)));
   return true;
-}
-
-/* ------------------------------------------------------------------
-   Signing in without a network
-   ------------------------------------------------------------------ */
-
-/**
- * Keep a copy of a server account on this device.
- *
- * Called every time a password sign-in against the server succeeds, because
- * that is the only moment the password is in hand — and even then it is not
- * kept: what is written is the same PBKDF2 hash a local account gets, which
- * can verify the password later but cannot reveal it.
- *
- * The record is filed under the server's own user id, so the scripts, the
- * chat and the trial all stay attached to the same person whether they signed
- * in through Postgres or through this copy.
- */
-export async function mirrorRemoteAccount({ session, password }) {
-  if (!session?.uid || !session.email || !password) return;
-  const email = normalizeEmail(session.email);
-  const users = readUsers();
-  const previous = users.find((u) => u.id === session.uid);
-  const salt = randomHex();
-
-  const record = {
-    id: session.uid,
-    name: session.name || previous?.name || email.split('@')[0],
-    email,
-    role: session.role || previous?.role || 'member',
-    provider: 'password',
-    // This account's home is the server; the copy is for when it is out of reach.
-    mirrored: true,
-    salt,
-    hash: await derive(password, salt),
-    createdAt: previous?.createdAt || Date.now(),
-    mirroredAt: Date.now(),
-  };
-
-  writeUsers([...users.filter((u) => u.id !== record.id && u.email !== email), record]);
-}
-
-/** Is there a copy of this account to sign in against with no network? */
-export function offlineAccountFor(email) {
-  const clean = normalizeEmail(email);
-  const user = readUsers().find((u) => u.email === clean);
-  if (!user) return null;
-  return { email: clean, name: user.name, hasPassword: Boolean(user.hash), mirrored: Boolean(user.mirrored) };
-}
-
-/**
- * Sign in against the copy on this device.
- *
- * The password is checked properly — the same hash, the same 200,000 rounds —
- * so this is not a way past the lock, only a way in when the server cannot be
- * asked. The session is marked `offline` so the rest of the app knows the
- * work has nowhere to go yet and can say so.
- */
-export async function signInOffline({ email, password, remember = true }) {
-  const clean = normalizeEmail(email);
-  const user = ensureAdmin(readUsers()).find((u) => u.email === clean);
-
-  if (!user) {
-    throw new Error(
-      'There is no copy of that account on this device. Sign in once with a connection and it will work offline after that.',
-    );
-  }
-  if (!user.hash) {
-    throw new Error('That account signs in with Google, which needs a connection.');
-  }
-
-  const session = await signIn({ email: clean, password, remember });
-  const offline = { ...session, remote: Boolean(user.mirrored), offline: true };
-  const store = remember ? localStorage : sessionStorage;
-  store.setItem(SESSION_KEY, JSON.stringify(offline));
-  return offline;
-}
-
-export function startGuestSession() {
-  const session = { uid: 'guest', name: 'Guest writer', email: '', role: 'guest', guest: true, startedAt: Date.now() };
-  sessionStorage.setItem(SESSION_KEY, JSON.stringify(session));
-  localStorage.removeItem(SESSION_KEY);
-  return session;
 }
 
 export function currentSession() {
   for (const store of [sessionStorage, localStorage]) {
     try {
       const raw = store.getItem(SESSION_KEY);
-      if (raw) return JSON.parse(raw);
+      const session = raw && JSON.parse(raw);
+      // A guest session from an older version: they register like anybody else.
+      if (session && !session.guest) return session;
     } catch {
       /* ignore malformed session */
     }

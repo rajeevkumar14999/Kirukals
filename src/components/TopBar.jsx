@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { TYPE_ORDER, TYPES } from '../screenplay/elements';
 import { isAdmin } from '../auth/session';
+import Icon from './Icon';
 import MenuBar from './MenuBar';
 import { formatLeft } from '../billing/trial';
 import '../styles/billing.css';
@@ -21,7 +22,6 @@ export default function TopBar({
   onTitlePage,
   menus,
   onFind,
-  onComment,
   onWatermark,
   onNewScript,
   onShortcuts,
@@ -33,6 +33,8 @@ export default function TopBar({
   onOpenAdmin,
   onOpenProfile,
   unread,
+  notepadOpen,
+  onNotepad,
   subscription,
   trialMs,
   canInstall,
@@ -67,12 +69,12 @@ export default function TopBar({
             the app does not need to tell you its own name while you write. */}
         <MenuBar menus={menus} />
 
-        <span className="topbar__saved">
+        <span key={savedAt} className={`topbar__saved${savedAt ? ' is-saved' : ''}`}>
           {savedAt ? `Saved ${new Date(savedAt).toLocaleTimeString()}` : 'Saving…'}
         </span>
       </div>
 
-      <div className="topbar__center">
+      <div className="topbar__center slate">
         <select
           className="type-select"
           value={activeType || 'action'}
@@ -88,22 +90,12 @@ export default function TopBar({
       </div>
 
       <div className="topbar__right">
-        <span className="pagecount">{stats.pageCount} pp · ~{stats.runtime} min</span>
+        <span className="pagecount" title="Pages, and roughly how long they run on screen">
+          <b>{stats.pageCount}</b> pp <i aria-hidden="true">/</i> <b>~{stats.runtime}</b> min
+        </span>
 
-        {session?.guest ? (
-          // A guest cannot subscribe, so this is a warning rather than a button:
-          // when it reaches zero their drafts are erased.
-          trialMs != null && (
-            <span
-              className={`plan-chip plan-chip--guest${trialMs < 2 * 60_000 ? ' plan-chip--urgent' : ''}`}
-              title="Guest drafts are erased when the 10 minutes are up. Create an account to keep them."
-            >
-              Guest · {formatLeft(trialMs)}
-            </span>
-          )
-        ) : (
-          // Status only — upgrading and renewing live in the profile, under
-          // Membership, next to everything else about the account. The chip
+        {(
+          // Status only. The chip
           // appears only when it has something true to report.
           (subscription?.status === 'active' ||
             subscription?.status === 'pending' ||
@@ -120,8 +112,8 @@ export default function TopBar({
               ].filter(Boolean).join(' ')}
               title={
                 subscription?.status === 'active'
-                  ? `Pro — ${subscription.daysLeft} days left. Manage it in your profile.`
-                  : 'Membership lives in your profile'
+                  ? `Pro — ${subscription.daysLeft} days left`
+                  : 'Membership'
               }
             >
               {subscription?.status === 'active'
@@ -148,29 +140,38 @@ export default function TopBar({
           </button>
         )}
         <button
+          className={`bell${notepadOpen ? ' is-on' : ''}`}
+          onClick={onNotepad}
+          aria-pressed={notepadOpen}
+          title="Notepad (Ctrl+Alt+N)"
+          aria-label="Notepad"
+        >
+          <Icon name="notepad" />
+        </button>
+        <button
           className="bell"
           onClick={() => onOpenProfile(unread ? 'alerts' : 'board')}
           title={unread ? `${unread} new notification${unread === 1 ? '' : 's'}` : 'Community'}
           aria-label="Community and notifications"
         >
-          ⌂
+          <Icon name="people" />
           {unread > 0 && <span className="bell__count">{unread > 9 ? '9+' : unread}</span>}
         </button>
 
         <div className="menu" ref={accountRef}>
           <button
-            className={`avatar${session?.guest ? ' avatar--guest' : ''}`}
+            className="avatar"
             onClick={() => setAccount((a) => !a)}
             title={session?.name}
             aria-label="Account"
           >
-            {session?.guest ? 'G' : initials}
+            {initials}
           </button>
           {account && (
             <ul className="menu__list menu__list--account">
               <li className="account__head">
                 <b>{session?.name}</b>
-                <span>{session?.guest ? 'Guest session — drafts clear on sign out' : session?.email}</span>
+                <span>{session?.email}</span>
                 {/* Nothing to say about syncing: the scripts are on this
                     machine and have never been anywhere else. */}
                 <em className="account__sync">On this computer</em>
@@ -180,20 +181,11 @@ export default function TopBar({
                   Profile &amp; community
                 </button>
               </li>
-              {!session?.guest && (
-                <li>
-                  <button onClick={() => { setAccount(false); onOpenProfile('plan'); }}>
-                    Membership &amp; payment
-                  </button>
-                </li>
-              )}
-              {!session?.guest && (
-                <li>
-                  <button onClick={() => { setAccount(false); onChangePassword(); }}>
-                    Change password
-                  </button>
-                </li>
-              )}
+              <li>
+                <button onClick={() => { setAccount(false); onChangePassword(); }}>
+                  Change password
+                </button>
+              </li>
               {isAdmin(session) && (
                 <li className="menu__sep">
                   <button onClick={() => { setAccount(false); onOpenAdmin(); }}>Admin dashboard</button>
@@ -201,7 +193,7 @@ export default function TopBar({
               )}
               <li className="menu__sep">
                 <button onClick={() => { setAccount(false); onSignOut(); }}>
-                  {session?.guest ? 'Leave guest session' : 'Sign out'}
+                  Sign out
                 </button>
               </li>
             </ul>

@@ -8,129 +8,305 @@
     It exists because an editor takes a moment to come up and a blank rectangle
     reads as a hang. Everything here is inline and self-contained: the splash
     must draw before anything else has loaded, so it cannot wait on a
-    stylesheet, a font file or an image.
+    stylesheet, a font file or a library.
+
+    Kirukal is Tamil for a scribble. A point of light scribbles across an empty
+    page; the tangle pulls tight into one straight line; the name rises out of
+    that line with a projector's light behind it.
   */
   * { margin: 0; padding: 0; box-sizing: border-box; }
-
   body {
     width: 100vw;
     height: 100vh;
-    display: grid;
-    place-items: center;
-    background: #0e1013;
-    color: #f4f4f2;
-    font: 14px/1.5 -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-    -webkit-font-smoothing: antialiased;
+    background: #0a0b0e;
+    overflow: hidden;
     user-select: none;
-    overflow: hidden;
-    /* A hairline edge, so the panel reads as an object rather than a hole. */
-    border: 1px solid #23272e;
-    border-radius: 10px;
+    cursor: default;
   }
-
-  /* A slow wash of light behind the mark, like a lamp coming up. */
-  body::before {
-    content: '';
-    position: absolute;
-    inset: -40%;
-    background: radial-gradient(circle at 50% 42%, rgba(217, 164, 65, 0.16), transparent 55%);
-    animation: breathe 3.2s ease-in-out infinite;
-  }
-  @keyframes breathe {
-    0%, 100% { opacity: 0.55; transform: scale(1); }
-    50%      { opacity: 1;    transform: scale(1.06); }
-  }
-
-  .stage {
-    position: relative;
-    text-align: center;
-    padding: 0 40px;
-  }
-
-  .mark {
-    font-size: 54px;
-    line-height: 1;
-    color: #d9a441;
-    opacity: 0;
-    transform: translateY(10px);
-    animation: rise 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
-  }
-
-  h1 {
-    margin-top: 14px;
-    font-size: 30px;
-    font-weight: 600;
-    letter-spacing: -0.02em;
-    opacity: 0;
-    transform: translateY(10px);
-    animation: rise 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) 0.12s forwards;
-  }
-
-  .tag {
-    margin-top: 6px;
-    color: #9aa1ab;
-    font-size: 12.5px;
-    letter-spacing: 0.03em;
-    opacity: 0;
-    animation: fade 0.8s ease 0.34s forwards;
-  }
-
-  @keyframes rise { to { opacity: 1; transform: translateY(0); } }
-  @keyframes fade { to { opacity: 1; } }
-
-  /* The progress line: a light travelling under the words. */
-  .bar {
-    position: relative;
-    width: 190px;
-    height: 2px;
-    margin: 26px auto 0;
-    background: #23272e;
-    border-radius: 2px;
-    overflow: hidden;
-    opacity: 0;
-    animation: fade 0.6s ease 0.5s forwards;
-  }
-  .bar i {
-    position: absolute;
-    inset: 0;
-    width: 42%;
-    background: linear-gradient(90deg, transparent, #d9a441, transparent);
-    animation: sweep 1.25s ease-in-out infinite;
-  }
-  @keyframes sweep {
-    from { transform: translateX(-110%); }
-    to   { transform: translateX(260%); }
-  }
-
+  canvas { display: block; width: 100%; height: 100%; }
+  /* A hairline edge, so the panel reads as an object rather than a hole. */
+  body::after { content: ''; position: absolute; inset: 0; border: 1px solid #25272c; pointer-events: none; }
   footer {
-    position: absolute;
-    left: 0; right: 0; bottom: 14px;
-    color: #6b7280;
-    font-size: 11px;
-    letter-spacing: 0.06em;
-  }
-
-  /* Nobody should be made to watch this if they have asked not to. */
-  @media (prefers-reduced-motion: reduce) {
-    body::before, .mark, h1, .tag, .bar, .bar i { animation: none; opacity: 1; transform: none; }
+    position: absolute; right: 16px; bottom: 12px;
+    color: #858a94;
+    font: 11px/1.5 -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
   }
 </style>
 
-<div class="stage">
-  <div class="mark">◗</div>
-  <h1>Kirukals</h1>
-  <p class="tag">Everything starts on page one</p>
-  <div class="bar"><i></i></div>
-</div>
-
+<canvas id="page" role="img" aria-label="Kirukals. Everything starts on page one."></canvas>
 <footer id="version"></footer>
 
 <script>
-  // The main process tells us what to say; if it does not, say nothing rather
-  // than a wrong version number.
-  window.addEventListener('message', (event) => {
-    if (event.data?.version) {
-      document.getElementById('version').textContent = `Version ${event.data.version}`;
-    }
+  const version = new URLSearchParams(location.search).get('v');
+  if (version) document.getElementById('version').textContent = `Version ${version}`;
+
+  /* The beats, in milliseconds. The name has to be standing well before
+     SPLASH_HOLD_MS in main.cjs is up. */
+  const DRAW = [420, 1720]; // the scribble
+  const PULL = [1720, 2160]; // drawn tight; the name comes at the end of it
+  const HIT = PULL[1];
+  const TAG = HIT + 750;
+  const SETTLED = 60000;
+
+  // Everything is laid out on a 720 x 420 page, whatever the window measures.
+  const W = 720;
+  const H = 420;
+  const LINE = 258; // where the line comes to rest, and the name stands
+  const NAME = 'Kirukals';
+  const NAME_FONT = '800 118px "Segoe UI", -apple-system, Roboto, Helvetica, Arial, sans-serif';
+  const TYPE_FONT = 'bold 17px "Courier Prime", "Courier New", Courier, monospace';
+
+  const canvas = document.getElementById('page');
+  const scale = Math.min(devicePixelRatio || 1, 2);
+  canvas.width = innerWidth * scale;
+  canvas.height = innerHeight * scale;
+  const c = canvas.getContext('2d');
+
+  const clamp = (v) => Math.min(1, Math.max(0, v));
+  const within = (t, [a, b]) => clamp((t - a) / (b - a));
+  const mix = (a, b, k) => a + (b - a) * k;
+  const outExpo = (k) => (k >= 1 ? 1 : 1 - 2 ** (-10 * k));
+  // The same "random" numbers every time, so the scribble is always this one.
+  const chance = (n) => { const x = Math.sin(n * 127.1 + 11.7) * 43758.5453; return x - Math.floor(x); };
+
+  /* ----------------------------- the scribble ---------------------------- */
+
+  const POINTS = 1300;
+  const tangle = Array.from({ length: POINTS }, (_, i) => {
+    const u = i / (POINTS - 1);
+    const a = u * Math.PI * 2;
+    // Loops that wander, tighten and open out, the way a hand does it.
+    const size = 0.3 + 0.7 * Math.sin(Math.PI * u) ** 0.7;
+    return [
+      mix(120, 600, u) + size * (66 * Math.cos(a * 17) + 54 * Math.sin(a * 5.3 + 1) + 20 * Math.cos(a * 29)),
+      204 + size * (74 * Math.sin(a * 17 + 0.8 * Math.sin(a * 3)) + 46 * Math.sin(a * 7.7 + 2) + 18 * Math.sin(a * 31)),
+    ];
   });
+
+  // The hand starts slowly and gathers speed.
+  const drawn = (t) => within(t, DRAW) ** 1.55;
+
+  function pointAt(i, t) {
+    const [x, y] = tangle[i];
+    if (t <= PULL[0]) return [x, y];
+    const u = i / (POINTS - 1);
+    // Held back, then let go: it leaves slowly and arrives at full speed.
+    const k = within(t, PULL) ** 3;
+    // Plucked by its own arrival, it rings for a moment.
+    const since = t - HIT;
+    const ring = since > 0 ? 9 * Math.exp(-since / 130) * Math.sin(since / 17) * Math.sin(u * Math.PI) : 0;
+    const reach = mix(0, 60, outExpo(since > 0 ? since / 700 : 0));
+    return [mix(x, mix(112 - reach, 608 + reach, u), k), mix(y, LINE, k) + ring];
+  }
+
+  function scribble(t) {
+    const last = Math.floor(drawn(t) * (POINTS - 1));
+    if (last < 1) return;
+    const path = new Path2D();
+    for (let i = 0; i <= last; i += 1) path.lineTo(...pointAt(i, t));
+    const tight = within(t, PULL) ** 3;
+    const calm = clamp((t - HIT) / 900);
+    c.globalCompositeOperation = 'lighter';
+    c.lineJoin = 'round';
+    c.lineCap = 'round';
+    for (const [width, colour, alpha] of [
+      [15, '#c2691c', mix(0.09, 0.14, tight)],
+      [6, '#e8953a', mix(0.2, 0.34, tight)],
+      [2, '#ffd9a0', mix(0.85, 1, tight)],
+    ]) {
+      c.globalAlpha = alpha * mix(1, 0.62, calm);
+      c.strokeStyle = colour;
+      c.lineWidth = width;
+      c.stroke(path);
+    }
+    c.globalAlpha = 1;
+  }
+
+  function glow(x, y, radius, colour, alpha) {
+    if (alpha <= 0) return;
+    const g = c.createRadialGradient(x, y, 0, x, y, radius);
+    g.addColorStop(0, `rgb(${colour} / ${alpha})`);
+    g.addColorStop(0.35, `rgb(${colour} / ${alpha * 0.3})`);
+    g.addColorStop(1, `rgb(${colour} / 0)`);
+    c.fillStyle = g;
+    c.fillRect(x - radius, y - radius, radius * 2, radius * 2);
+  }
+
+  // The point of light doing the writing, and what flies off it.
+  function pen(t) {
+    c.globalCompositeOperation = 'lighter';
+    const there = clamp(t / 300) * (1 - within(t, [PULL[0], PULL[0] + 160]));
+    if (there > 0) {
+      const [x, y] = pointAt(Math.floor(drawn(t) * (POINTS - 1)), Math.min(t, PULL[0]));
+      glow(x, y, 80, '255 150 50', 0.5 * there);
+      glow(x, y, 13, '255 246 225', there);
+    }
+    for (let i = 0; i < 90; i += 1) {
+      const born = mix(DRAW[0] + 100, DRAW[1], chance(i));
+      const age = (t - born) / 1000;
+      const life = 0.3 + 0.5 * chance(i + 200);
+      if (age <= 0 || age > life) continue;
+      const [x, y] = tangle[Math.floor(drawn(born) * (POINTS - 1))];
+      const way = chance(i + 400) * Math.PI * 2;
+      const speed = 40 + 170 * chance(i + 600);
+      const vx = Math.cos(way) * speed;
+      const vy = Math.sin(way) * speed + 190 * age;
+      c.globalAlpha = (1 - age / life) * 0.9;
+      c.strokeStyle = '#ffc16b';
+      c.lineWidth = 1.3;
+      c.beginPath();
+      c.moveTo(x + vx * age, y + vy * age);
+      c.lineTo(x + vx * (age - 0.022), y + vy * (age - 0.022));
+      c.stroke();
+    }
+    c.globalAlpha = 1;
+  }
+
+  /* ------------------------------- the name ------------------------------ */
+
+  c.font = NAME_FONT;
+  c.letterSpacing = '-3px';
+  const nameWidth = c.measureText(NAME).width - 3;
+  const letters = [...NAME].map((letter, i) => ({
+    letter, x: (W - nameWidth) / 2 + c.measureText(NAME.slice(0, i)).width,
+  }));
+  c.letterSpacing = '0px';
+
+  // The letters come up from behind the line, the middle ones first.
+  function name(ctx, t, fill) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, 0, W, LINE);
+    ctx.clip();
+    ctx.font = NAME_FONT;
+    ctx.fillStyle = fill;
+    letters.forEach(({ letter, x }, i) => {
+      const late = Math.abs(i - 3.5) * 38;
+      ctx.fillText(letter, x, LINE - 15 + 125 * (1 - outExpo((t - HIT - late) / 620)));
+    });
+    ctx.restore();
+  }
+
+  /*
+    Light through the letters. The name is painted small, then laid over itself
+    a little larger each time, outwards from the lamp: six passes give the
+    smear of sixty-four copies. Each copy is fainter than the one inside it, so
+    the beams taper, and each pass is an average rather than a sum, so they
+    stay amber instead of burning out to yellow.
+  */
+  const buffers = [0, 1].map(() => {
+    const b = document.createElement('canvas');
+    b.width = W / 2;
+    b.height = H / 2;
+    return b.getContext('2d');
+  });
+  function rays(t, x, y, strength) {
+    if (strength <= 0.01) return;
+    let [from, to] = buffers;
+    from.setTransform(1, 0, 0, 1, 0, 0);
+    from.globalAlpha = 1;
+    from.clearRect(0, 0, W / 2, H / 2);
+    from.setTransform(0.5, 0, 0, 0.5, 0, 0);
+    name(from, t, '#ff8a2b');
+    for (let pass = 0; pass < 6; pass += 1) {
+      const grow = 1.019 ** (2 ** pass);
+      const faint = 0.955 ** (2 ** pass);
+      to.setTransform(1, 0, 0, 1, 0, 0);
+      to.globalCompositeOperation = 'source-over';
+      to.clearRect(0, 0, W / 2, H / 2);
+      to.globalAlpha = 1 / (1 + faint);
+      to.globalCompositeOperation = 'lighter';
+      to.drawImage(from.canvas, 0, 0);
+      to.setTransform(grow, 0, 0, grow, (x / 2) * (1 - grow), (y / 2) * (1 - grow));
+      to.globalAlpha = faint / (1 + faint);
+      to.drawImage(from.canvas, 0, 0);
+      to.globalCompositeOperation = 'source-over';
+      [from, to] = [to, from];
+    }
+    c.globalCompositeOperation = 'lighter';
+    // More light than one coat can carry goes on as two.
+    for (let left = strength; left > 0; left -= 1) {
+      c.globalAlpha = Math.min(1, left);
+      c.drawImage(from.canvas, 0, 0, W, H);
+    }
+    c.globalAlpha = 1;
+  }
+
+  /* ------------------------------- the page ------------------------------ */
+
+  function typed(text, x, y, count, colour, caret) {
+    c.font = TYPE_FONT;
+    c.fillStyle = colour;
+    const shown = text.slice(0, Math.max(0, Math.floor(count)));
+    c.fillText(shown, x, y);
+    if (caret) c.fillRect(x + c.measureText(shown).width + 2, y - 13, 9, 16);
+  }
+
+  function render(t) {
+    c.setTransform(canvas.width / W, 0, 0, canvas.height / H, 0, 0);
+    c.globalCompositeOperation = 'source-over';
+    c.globalAlpha = 1;
+    c.fillStyle = '#0a0b0e';
+    c.fillRect(0, 0, W, H);
+
+    const since = t - HIT;
+    const burst = since > 0 ? Math.exp(-since / 520) : 0;
+    // The lamp crosses behind the name, then idles, swaying.
+    const lampX = mix(150, 430, outExpo(clamp(since / 2600))) + 34 * Math.sin(Math.max(0, since) / 1900);
+
+    // Warm air, thickening as the scribble grows and lit when the name lands.
+    c.globalCompositeOperation = 'lighter';
+    glow(W / 2, 200, 430, '190 95 25', 0.16 * drawn(t) * (since > 0 ? 1 : 1 - 0.6 * within(t, PULL)) + 0.3 * burst);
+
+    // How every screenplay opens. It gives way to the scribble.
+    c.globalCompositeOperation = 'source-over';
+    c.globalAlpha = 1 - within(t, [900, 1300]);
+    if (c.globalAlpha > 0) typed('FADE IN:', 44, 56, (t - 60) / 38, '#b9bcc4', t < 700);
+    c.globalAlpha = 1;
+
+    if (since > 0) {
+      rays(t, lampX, LINE - 45, 0.95 + 1.3 * burst);
+      c.globalCompositeOperation = 'source-over';
+      const metal = c.createLinearGradient(lampX - 330, 0, lampX + 330, 0);
+      metal.addColorStop(0, '#e79a35');
+      metal.addColorStop(0.5, '#fff6e2');
+      metal.addColorStop(1, '#e79a35');
+      name(c, t, metal);
+    }
+
+    scribble(t);
+    pen(t);
+
+    if (since > 0) {
+      // The line catches the light: a flare run out along it, once.
+      c.save();
+      c.globalCompositeOperation = 'lighter';
+      c.translate(W / 2, LINE);
+      c.scale(1, 0.05);
+      glow(0, 0, 360, '255 205 130', 0.95 * burst);
+      c.restore();
+      c.globalCompositeOperation = 'source-over';
+      const words = 'Everything starts on page one.';
+      c.font = TYPE_FONT;
+      const left = (W - c.measureText(words).width) / 2;
+      const count = (t - TAG) / 22;
+      typed(words, left, LINE + 42, count, '#d5d7dc',
+        count > 0 && (count < words.length || (t < SETTLED && Math.floor((t - TAG) / 480) % 2 === 0)));
+    }
+  }
+
+  // Anyone who has asked their computer to keep still gets the finished page.
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) render(SETTLED);
+  else {
+    let t = 0;
+    let last = null;
+    const frame = (now) => {
+      // A stall while the app loads pauses the drawing instead of skipping it.
+      if (last !== null) t += Math.min(50, now - last);
+      last = now;
+      render(t);
+      requestAnimationFrame(frame);
+    };
+    requestAnimationFrame(frame);
+  }
 </script>

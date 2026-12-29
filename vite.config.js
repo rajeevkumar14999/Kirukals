@@ -14,8 +14,8 @@ export default defineConfig({
     /**
      * Kirukals installs as an app and runs with no network at all: the scripts,
      * the accounts and the community board are already local, so precaching the
-     * build is the whole job. Only Google sign-in needs the internet — nothing
-     * else in the app cares.
+     * build is the whole job. Only a translation service, if one
+     * is configured, needs the internet.
      */
     VitePWA({
       registerType: 'prompt',
@@ -29,8 +29,7 @@ export default defineConfig({
         background_color: '#0f1115',
         display: 'standalone',
         orientation: 'any',
-        start_url: '/',
-        scope: '/',
+        // start_url and scope follow `base`: the website serves the app at /app/.
         categories: ['productivity', 'entertainment'],
         icons: [
           { src: 'icon-192.png', sizes: '192x192', type: 'image/png' },

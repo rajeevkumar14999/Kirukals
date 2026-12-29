@@ -6,9 +6,6 @@
  * Elapsed time is persisted per user and is never reset by signing out and in
  * again: once an account's ten minutes are gone, the next sign-in goes straight
  * to the payment screen.
- *
- * The guest account gets the same single ten minutes, after which its drafts
- * are erased and guest mode is closed on this browser.
  */
 
 const KEY = (uid) => `kirukals.trial.${uid}`;
@@ -65,11 +62,6 @@ export function trialLeft(uid) {
 }
 
 export const trialExpired = (uid) => trialLeft(uid) <= 0;
-
-export const GUEST_UID = 'guest';
-
-/** Has this browser already used up its one guest session? */
-export const guestTrialSpent = () => trialLeft(GUEST_UID) <= 0;
 
 export const clearTrial = (uid) => localStorage.removeItem(KEY(uid));
 

@@ -1,8 +1,8 @@
-version: 1.9.5
+version: 1.10.10
 files:
-  - url: Kirukals-Setup-1.9.5.exe
-    sha512: g3yZju1WyJL6ALONIEgaytjOvUlwlfuCvlW3ZZzd/k+eA0DXk/yBgItRndEmXsqT+eT5lfSDhH5phq31Gvd8rg==
-    size: 101071057
-path: Kirukals-Setup-1.9.5.exe
-sha512: g3yZju1WyJL6ALONIEgaytjOvUlwlfuCvlW3ZZzd/k+eA0DXk/yBgItRndEmXsqT+eT5lfSDhH5phq31Gvd8rg==
-releaseDate: '2026-08-03T19:59:03.999Z'
+  - url: Kirukals-Setup-1.10.10.exe
+    sha512: aj9xsXy3N2JLbwQSl0vIO62EMrbskN0ARBCaoObMpGcBXex1yZuRWqZO57TB6zgVrzx2pB9a8aOVggjSPQWf3Q==
+    size: 114112996
+path: Kirukals-Setup-1.10.10.exe
+sha512: aj9xsXy3N2JLbwQSl0vIO62EMrbskN0ARBCaoObMpGcBXex1yZuRWqZO57TB6zgVrzx2pB9a8aOVggjSPQWf3Q==
+releaseDate: '2026-12-29T17:42:20.173Z'

@@ -116,6 +116,8 @@ export default function SettingsDialog({ prefs, setPrefs, page = 'editing', onCl
               <Toggle s={s} set={set} name="focusMode" label="Focus mode"
                 note="Dim every line but the one being written" />
               <Toggle s={s} set={set} name="commentMarks" label="Mark commented lines in the margin" />
+              <Toggle s={s} set={set} name="highlightByType" label="Multi-colour highlight"
+                note="Selected text is coloured by type: action, dialogue and so on. Off uses one colour for everything" />
             </>
           )}
 
