@@ -130,7 +130,25 @@ app.whenReady().then(async () => {
   const moving = `return document.getAnimations().filter((a) => a.playState === 'running' && a.effect.target.closest('.scene')).length`;
   eq(await run(`${moving} > 0;`), true, 'the drawings move');
   eq(await run(`document.querySelector('.hold').click(); await wait(700); ${moving};`), 0, 'and stop when paused');
+  eq(await run(`return document.getAnimations().filter((a) => a.playState === 'running' && a.effect.target.closest('.btn')).length;`), 0, 'the buttons wait too');
   eq(await run(`document.querySelector('.hold').click(); await wait(100); ${moving} > 0;`), true, 'and go on again');
+  // The buttons and the small icons move by themselves, and lift under the pointer.
+  eq(await run(`return ['.hero .win path', '.hero .btn--main', '.top .drop', '.hero .go'].filter((s) => !document.querySelector(s).getAnimations({ subtree: true }).length);`), [], 'the icons on the buttons move');
+  win.webContents.debugger.attach();
+  const mouse = async (type, on, more) => {
+    const [x, y] = await run(`const r = document.querySelector('${on}').getBoundingClientRect(); return [Math.round(r.x + r.width / 2), Math.round(r.y + r.height / 2)];`);
+    await win.webContents.debugger.sendCommand('Input.dispatchMouseEvent', { type, x, y, ...more });
+    await wait(350);
+  };
+  const lifted = (on) => run(`return getComputedStyle(document.querySelector('${on}')).transform;`);
+  for (const on of ['.hero .btn--main', '.hero .btn--line', '.top .btn']) {
+    await mouse('mouseMoved', on);
+    eq(await lifted(on), 'matrix(1, 0, 0, 1, -2, -3)', `${on} lifts under the pointer`);
+  }
+  await mouse('mouseMoved', '.hero h1');
+  eq(await lifted('.top .btn'), 'none', 'and settles when it leaves');
+  win.webContents.debugger.detach();
+
   // Every card has a drawing of its own. It moves on screen, waits off it, and stays off the words.
   for (const width of [360, 768, 1265]) {
     win.setContentSize(width, 700);

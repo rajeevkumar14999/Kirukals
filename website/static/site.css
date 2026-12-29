@@ -70,6 +70,59 @@ img { display: block; max-width: 100%; height: auto; }
 .win { flex: none; width: 1.45em; height: 1.45em; margin: -.3em .6em -.3em -.2em; }
 .btn--big { padding: 16px 28px; font-size: 19px; border-radius: 11px; }
 
+/* ---------- buttons and icons that move ---------- */
+.btn { position: relative; transition: background-color .15s, border-color .15s, transform .18s cubic-bezier(.2, .8, .3, 1.4), box-shadow .18s; }
+.btn:active { transform: translate(1px, 2px) !important; box-shadow: none !important; transition-duration: .05s; }
+.btn--main::after { content: ''; position: absolute; inset: -1.5px; border-radius: inherit; background: linear-gradient(105deg, transparent 42%, rgb(255 255 255 / .55) 50%, transparent 58%) 130% 0 / 260% 100% no-repeat; pointer-events: none; animation: shine 6s 2.5s infinite; }
+@keyframes shine { 0% { background-position: 130% 0; } 16%, 100% { background-position: -60% 0; } }
+/* the four panes turn over, one after another */
+.win path { transform-box: fill-box; transform-origin: center; animation: pane 6s 1.6s infinite; }
+.win path:nth-of-type(2) { animation-delay: 1.72s; }
+.win path:nth-of-type(4) { animation-delay: 1.84s; }
+.win path:nth-of-type(3) { animation-delay: 1.96s; }
+@keyframes pane { 0%, 14%, 100% { transform: none; } 5% { transform: scale(0) rotate(90deg); } 10% { transform: scale(1.18); } }
+/* the arrow falls into the tray */
+.btn--ink svg { overflow: visible; }
+.drop { animation: drop 3.6s 1.2s infinite; }
+@keyframes drop { 0%, 34%, 100% { transform: none; opacity: 1; } 10% { transform: translateY(2.5px); opacity: 1; } 15% { transform: translateY(4px); opacity: 0; } 16% { transform: translateY(-8px); opacity: 0; } 28% { transform: translateY(1px); opacity: 1; } }
+.go { width: .85em; height: .85em; margin-left: .55em; vertical-align: -.06em; overflow: visible; fill: none; stroke: var(--amber); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; animation: go 2.4s 2s infinite; --by: translateX(5px); }
+.go--down { --by: translateY(4px); }
+@keyframes go { 0%, 40%, 100% { transform: none; } 14% { transform: var(--by); } 24% { transform: none; } 32% { transform: var(--by); } }
+.held .btn *, .held .btn::after { animation-play-state: paused; }
+.brand img { transform-origin: 20% 90%; animation: clapper .7s .2s backwards; }
+@keyframes clapper { 0% { transform: rotate(0); } 35% { transform: rotate(-24deg); } 60% { transform: rotate(5deg) scale(1.06, .94); } 100% { transform: none; } }
+.menu > summary::after, .faq summary::after, .checks summary::after { transition: transform .28s cubic-bezier(.3, 1.6, .5, 1), top .2s; }
+.menu li svg { animation: arrive .4s calc(var(--n, 0) * 45ms) cubic-bezier(.3, 1.6, .5, 1) backwards; }
+.menu li:nth-child(2) { --n: 1; } .menu li:nth-child(3) { --n: 2; } .menu li:nth-child(4) { --n: 3; } .menu li:nth-child(5) { --n: 4; } .menu li:nth-child(6) { --n: 5; } .menu li:nth-child(7) { --n: 6; }
+@keyframes arrive { from { transform: scale(0) rotate(-40deg); } }
+.chips button { transition: transform .18s cubic-bezier(.2, .8, .3, 1.4), background-color .15s, border-color .15s; }
+.chips button[aria-pressed='true'] { animation: picked .35s; }
+@keyframes picked { 40% { transform: scale(.92); } 75% { transform: scale(1.05); } }
+.chips button:active, .hold:active { transform: scale(.94); }
+.hold { transition: transform .18s, border-color .15s; }
+@keyframes wiggle { 20% { transform: rotate(-14deg) scale(1.12); } 45% { transform: rotate(11deg) scale(1.12); } 70% { transform: rotate(-6deg); } }
+@keyframes hop-up { 25% { transform: translateY(-12px) rotate(-7deg) scale(1.06); } 50% { transform: scale(1.06, .92); } 70% { transform: translateY(-4px) rotate(4deg); } }
+@media (hover: hover) {
+  /* A button lifts off the page like a cut-out; pressing puts it back. */
+  .btn:hover { transform: translate(-2px, -3px); box-shadow: 3px 5px 0 var(--ink); }
+  .btn--ink:hover, .btn--line:hover { box-shadow: 3px 5px 0 var(--amber); }
+  .desk .btn:hover { box-shadow: 3px 5px 0 #fff; }
+  .btn:hover .drop { animation-duration: 1.2s; animation-delay: 0s; }
+  .btn:hover .go { animation-duration: 1.1s; animation-delay: 0s; }
+  .btn:hover .win { animation: wiggle .6s; }
+  .brand:hover img { animation: clapper-again .6s; }
+  @keyframes clapper-again { 35% { transform: rotate(-24deg); } 60% { transform: rotate(5deg) scale(1.06, .94); } }
+  .menu > summary:hover::after { animation: peek .5s; }
+  @keyframes peek { 50% { translate: 0 4px; } }
+  .menu li a:hover svg { animation: wiggle .5s; }
+  .chips button:hover { transform: translateY(-2px); }
+  .hold:hover { transform: scale(1.12); }
+  .card { transition: border-color .15s, box-shadow .2s, transform .2s; }
+  .card:hover { border-color: var(--hue); box-shadow: 0 8px 22px rgb(22 24 29 / .09); transform: translateY(-3px); }
+  .card:hover .art { animation: wiggle .6s; }
+  .scene .doodle:hover svg { animation: boil .66s steps(1) infinite, hop-up .6s; }
+}
+
 /* ---------- front page ---------- */
 .hero { position: relative; padding: 76px 24px 60px; overflow: hidden; text-align: center; }
 .hero > :not(.scene, .hold) { position: relative; z-index: 1; }
